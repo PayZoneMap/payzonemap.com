@@ -145,8 +145,10 @@ td.co { font-weight: 600; }
 .about { display: grid; gap: 0.6rem; color: var(--muted); font-size: 0.92rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
 .about h2 { color: var(--ink); font-size: 1.1rem; }
 @media (prefers-reduced-motion: no-preference) { .ladder span { transition: background 0.2s; } }
-/* The top search's line about pay postings, under all four fields (24 Nov). */
-.searchpay { margin: 0.8rem 0 0; font-weight: 600; }
+/* 1 Dec: a field change was easy to miss, since what it changed was often below
+   the fold. The part of the page that changed gets a ring for a moment. */
+.changed { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 12px; }
+@media (prefers-reduced-motion: no-preference) { .place, .paysec { transition: outline-color 0.6s; } }
 /* Placeholders carry the examples that used to be hint lines (24 Nov). Muted
    ink rather than the browser's faint default, so they stay readable. */
 input::placeholder { color: var(--muted); opacity: 1; }

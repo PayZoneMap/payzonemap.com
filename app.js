@@ -126,7 +126,6 @@ const STR = {
   payAmt: "Pay amount",
   roleLabel: "Role or job title",
   rolePh: "Product manager",
-  searchPayLink: "See the postings",
   payAmtPh: "150k, or 25 an hour",
   payAmtBad: "Enter a number, like 150k or 25.",
   payAmtCovers: "Showing {covers} ranges only. Change \u201cWhat the range covers\u201d for other kinds of pay.",
@@ -307,7 +306,7 @@ function render(place, isExample) {
 // messages still say what to do when it matters.
 for (const [id, key] of [["place-input","placePh"],["company-input","companyPh"],["role-input","rolePh"],["amt-input","payAmtPh"],["pay-amt","payAmtPh"]])
   document.getElementById(id).placeholder = t(key);
-for (const [id, key] of [["title","title"],["lede","lede"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["search-pay-link","searchPayLink"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
+for (const [id, key] of [["title","title"],["lede","lede"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
   ["example-flag","example"],["fact-housing-what","housingWhat"],["fact-band-what","bandWhat"],["table-heading","tableHeading"],
   ["th-co","thCo"],["th-zone","thZone"],["th-why","thWhy"],["th-src","thSrc"],["next-heading","nextHeading"],["terms-link","termsLink"],["story-link","storyLink"],["about-heading","aboutHeading"]]) {
   document.getElementById(id).textContent = t(key);
@@ -405,6 +404,7 @@ function choose(p) {
   list.hidden = true; input.setAttribute("aria-expanded", "false");
   render(p, false);
   writeHash();
+  ring(document.querySelector("section.place:not(.company-panel)"));
 }
 
 // ---- Map ----
@@ -567,14 +567,9 @@ fetch("pay.json?v=838a6aadf9").then(r => r.ok ? r.json() : null).then(p => {
   payEls.covers.append(new Option(t("payAny"), ""), ...p.covers.map((c, i) => new Option(c, String(i))));
   payEls.where.append(new Option("", "here"), new Option(t("payWhereAll"), "all"));
   payEls.where.value = shownExample ? "all" : "here";
-  for (const e of Object.values(payEls)) e.addEventListener("input", () => { payShown = 50; payWhereTouched ||= e === payEls.where; renderPay(); });
+  for (const e of Object.values(payEls)) e.addEventListener("input", () => { payShown = 50; payWhereTouched ||= e === payEls.where; renderPay(); ring(document.getElementById("pay-section")); });
   for (const [top, box] of [[topEls.role, payEls.q], [topEls.amt, payEls.amt]])
-    top.addEventListener("input", () => { box.value = top.value; payShown = 50; renderPay(); });
-  // A button, not a #pay-section link: the address holds the place and company
-  // (fromHash), and a hash change to #pay-section cleared the chosen company.
-  document.getElementById("search-pay-link").addEventListener("click", () => {
-    const h = document.getElementById("pay-heading"); h.scrollIntoView({ behavior: "smooth", block: "start" }); h.focus({ preventScroll: true });
-  });
+    top.addEventListener("input", () => { box.value = top.value; payShown = 50; renderPay(); ring(document.getElementById("pay-section")); });
   // Anything typed at the top before pay.json arrived.
   payEls.q.value ||= topEls.role.value; payEls.amt.value ||= topEls.amt.value;
   renderPay();
@@ -586,6 +581,28 @@ const nOf = (what, n) => STR.payN[what][n === 1 ? 0 : 1].replace("{n}", n.toLoca
 const hourly = mx => mx < 1000;
 const cents = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const payAmount = (mn, mx) => hourly(mx) ? t("payHourly", { range: cents(mn) + " \u2013 " + cents(mx) }) : money(mn) + " \u2013 " + money(mx);
+// 1 Dec: "it doesnt look like anything is changing unless you scroll down." Until
+// then a role or pay amount typed at the top gave one count line and a "See the
+// postings" button, and the postings sat below the map and the full company table.
+// Now, while either box has text, the postings section moves up under the fields
+// (in the page itself, not with CSS order, so keyboard order matches what is seen),
+// and goes back below the company table when both are empty.
+const payHome = document.createComment("pay-section");
+document.getElementById("pay-section").before(payHome);
+function payPlace(up) {
+  const sec = document.getElementById("pay-section"), top = document.getElementById("company-panel");
+  // Not while someone is in the section's own filters: the first version moved it
+  // then, and the box being typed in jumped away from under them. It catches up
+  // on the next change made from the top.
+  if (up === (sec.previousElementSibling === top) || sec.contains(document.activeElement)) return;
+  if (up) top.after(sec); else payHome.after(sec);
+}
+const ringTimers = new Map();
+function ring(e) {
+  if (!e || e.hidden) return;
+  e.classList.add("changed"); clearTimeout(ringTimers.get(e));
+  ringTimers.set(e, setTimeout(() => e.classList.remove("changed"), 1400));
+}
 function renderPay() {
   const sec = document.getElementById("pay-section");
   if (!PAY || !shownPlace) { sec.hidden = true; return; }
@@ -640,9 +657,7 @@ function renderPay() {
   document.getElementById("pay-count").textContent = countText;
   if (topEls.role.value !== payEls.q.value) topEls.role.value = payEls.q.value;
   if (topEls.amt.value !== payEls.amt.value) topEls.amt.value = payEls.amt.value;
-  const sp = document.getElementById("search-pay");
-  sp.hidden = !payEls.q.value.trim() && !amtRaw;
-  document.getElementById("search-pay-text").textContent = amtRaw && amt === null ? t("payAmtBad") : countText;
+  payPlace(!!(payEls.q.value.trim() || amtRaw));
   const tb = document.getElementById("pay-rows"); tb.replaceChildren();
   for (const [ci, pi, zi, mn, mx, covers, lvlR, r8] of hits.slice(0, payShown)) {
     const co = DATA.companies.list[ci], post = PAY.postings[pi], tr = document.createElement("tr");
@@ -745,6 +760,7 @@ function chooseCompany(co) {
   selectedCompany = co; cInput.value = co ? co.name : ""; cMatches = []; cActive = -1;
   cList.hidden = true; cInput.setAttribute("aria-expanded", "false");
   renderCompanyPanel(); paintMap(); if (shownPlace) render(shownPlace, shownExample); writeHash();
+  ring(co ? document.getElementById("company-panel") : document.querySelector("section.place:not(.company-panel)"));
 }
 cInput.addEventListener("input", () => {
   if (!cInput.value.trim() && selectedCompany) { chooseCompany(null); return; }
