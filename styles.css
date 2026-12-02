@@ -84,6 +84,8 @@ a { color: var(--accent); }
 .example { color: var(--warn); background: var(--warn-soft); padding: 0.35rem 0.6rem; border-radius: 6px; justify-self: start; font-size: 0.9rem; }
 
 /* Company table */
+/* Was a style="" on the section; moved here 2 Dec so the CSP needs no inline styles. */
+.table-section { display: grid; gap: 0.8rem; }
 .tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 table { border-collapse: collapse; width: 100%; min-width: 40rem; }
 th, td { text-align: left; padding: 0.85rem 1rem; vertical-align: top; border-bottom: 1px solid var(--line); }
