@@ -121,28 +121,31 @@ const STR = {
   payHeadingCo: "Posted pay ranges at {company} for {place}",
   payHeadingAll: "Posted pay ranges in every zone",
   payHeadingAllCo: "Posted pay ranges at {company}, every zone",
-  payIntroAll: "Each range is the company's own, from a current posting, with the zone it applies to. Read {date}. Levels are our match from the job title.",
+  payIntroAll: "Ranges from each company's own postings, read {date}.",
   payHourly: "{range} an hour",
   payAmt: "Pay amount",
   roleLabel: "Role or job title",
   rolePh: "Product manager",
   payAmtPh: "150k, or 25 an hour",
   payAmtBad: "Enter a number, like 150k or 25.",
-  payAmtCovers: "Showing {covers} ranges only. Change \u201cWhat the range covers\u201d for other kinds of pay.",
-  payCountAmt: "{p} at {c} have a range that includes {amt} ({covers}): {n}.",
+  payCountAmt: "{p} at {c} include {amt} ({covers}).",
   payN: { posting: ["{n} posting", "{n} postings"], company: ["{n} company", "{n} companies"], range: ["{n} range", "{n} ranges"] },
   payByRole: "By role type: {list}.",
   payWhere: "Location",
-  payWhereHere: "Zone for {place}",
+  payWhereHere: "{place}",
   payWhereAll: "Every zone",
-  payIntro: "Each range is the company's own, from a current posting, for this place's zone. Read {date}. Levels are our match from the job title.",
+  payIntro: "Ranges from each company's own postings, read {date}.",
   payRole: "Role type",
   payLevel: "Level",
   payCovers: "What the range covers",
   payQ: "Job title contains",
   payAny: "Any",
+  paySince: "Posted",
+  paySinceAny: "Any time",
+  paySinceOpt: "Since {date}",
+  paySinceNoDate: "{n} with no posted date left out.",
   payNoLevel: "Level not stated",
-  payCount: "{n} from {p} at {c}.",
+  payCount: "{p} at {c}.",
   payNone: "No current postings match. Try another role, level or title.",
   payMore: "Show more",
   pthJob: "Job",
@@ -306,7 +309,7 @@ function render(place, isExample) {
 // messages still say what to do when it matters.
 for (const [id, key] of [["place-input","placePh"],["company-input","companyPh"],["role-input","rolePh"],["amt-input","payAmtPh"],["pay-amt","payAmtPh"]])
   document.getElementById(id).placeholder = t(key);
-for (const [id, key] of [["title","title"],["lede","lede"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
+for (const [id, key] of [["title","title"],["lede","lede"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
   ["example-flag","example"],["fact-housing-what","housingWhat"],["fact-band-what","bandWhat"],["table-heading","tableHeading"],
   ["th-co","thCo"],["th-zone","thZone"],["th-why","thWhy"],["th-src","thSrc"],["next-heading","nextHeading"],["terms-link","termsLink"],["story-link","storyLink"],["about-heading","aboutHeading"]]) {
   document.getElementById(id).textContent = t(key);
@@ -540,7 +543,7 @@ let PAY = null, payShown = 50, payWhereTouched = false;
 // Role search (24 Nov, Randi): "Every zone" lets a role be looked up without
 // picking a place first. It starts on "Every zone" until a place is chosen.
 const payEls = { where: document.getElementById("pay-where"), role: document.getElementById("pay-role"), level: document.getElementById("pay-level"),
-  covers: document.getElementById("pay-covers"), q: document.getElementById("pay-q"), amt: document.getElementById("pay-amt") };
+  covers: document.getElementById("pay-covers"), since: document.getElementById("pay-since"), q: document.getElementById("pay-q"), amt: document.getElementById("pay-amt") };
 // Pay search (24 Nov, Randi): enter a number, see postings whose range includes
 // it. Ranges are matched only against ranges that cover the same kind of pay:
 // with "Any" chosen, it switches to base pay and says so. Counts, no averages.
@@ -559,12 +562,16 @@ function payAmountOf(s) {
   const v = parseFloat(m[1]) * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1);
   return hr && v >= 1000 ? null : v;
 }
-fetch("pay.json?v=838a6aadf9").then(r => r.ok ? r.json() : null).then(p => {
+fetch("pay.json?v=dcd44abced").then(r => r.ok ? r.json() : null).then(p => {
   if (!p) return;
   PAY = p;
   payEls.role.append(new Option(t("payAny"), ""), ...p.families.map((f, i) => new Option(f, String(i))));
   payEls.level.append(new Option(t("payAny"), ""), ...p.levels.map(l => new Option(STR.levelNames[l] || l, l)), new Option(t("payNoLevel"), "none"));
   payEls.covers.append(new Option(t("payAny"), ""), ...p.covers.map((c, i) => new Option(c, String(i))));
+  // Posted since (1 Dec): counted back from the day the postings were read, not
+  // from today, and shown as a date so nobody has to work out which week is meant.
+  const back = d => new Date(Date.parse(p.snapshot + "T00:00:00Z") - d * 864e5).toISOString().slice(0, 10);
+  payEls.since.append(new Option(t("paySinceAny"), ""), ...[7, 30, 90].map(d => new Option(t("paySinceOpt", { date: back(d) }), back(d))));
   payEls.where.append(new Option("", "here"), new Option(t("payWhereAll"), "all"));
   payEls.where.value = shownExample ? "all" : "here";
   for (const e of Object.values(payEls)) e.addEventListener("input", () => { payShown = 50; payWhereTouched ||= e === payEls.where; renderPay(); ring(document.getElementById("pay-section")); });
@@ -622,10 +629,8 @@ function renderPay() {
   if (amt !== null && payEls.covers.value === "") { payEls.covers.value = "0"; payCoversAuto = true; }
   if (!amtRaw && payCoversAuto) { payEls.covers.value = ""; payCoversAuto = false; }
   if (payEls.covers.value !== "0") payCoversAuto = payCoversAuto && payEls.covers.value === "0";
-  const amtNote = document.getElementById("pay-amt-note");
-  amtNote.textContent = amtRaw && amt === null ? t("payAmtBad")
-    : amt !== null ? t("payAmtCovers", { covers: PAY.covers[+payEls.covers.value].toLowerCase() }) : "";
-  const role = payEls.role.value, level = payEls.level.value, cov = payEls.covers.value, q = norm(payEls.q.value.trim());
+  const role = payEls.role.value, level = payEls.level.value, cov = payEls.covers.value, q = norm(payEls.q.value.trim()), since = payEls.since.value;
+  const noDate = new Set();
   const hits = PAY.rows.filter(r => {
     const [ci, pi, zi, , , covers, lvlR] = r, post = PAY.postings[pi];
     if (coIdx >= 0 && ci !== coIdx) return false;
@@ -637,6 +642,8 @@ function renderPay() {
     if (level === "none" ? !!lv : (level !== "" && lv !== level)) return false;
     if (q && !norm(post[0]).includes(q)) return false;
     if (amt !== null && (hourly(amt) !== hourly(r[4]) || amt < r[3] || amt > r[4])) return false;
+    if (since && !post[4]) { noDate.add(pi); return false; }
+    if (since && post[4] < since) return false;
     return true;
   });
   // Every zone: keep each posting's zones together, highest-paid posting first.
@@ -647,13 +654,22 @@ function renderPay() {
   } else hits.sort((a, b) => b[4] - a[4]);
   const posts = new Set(hits.map(r => r[1])), cos = new Set(hits.map(r => r[0]));
   let countText = !hits.length ? t("payNone") : amt !== null
-    ? t("payCountAmt", { p: nOf("posting", posts.size), c: nOf("company", cos.size), n: nOf("range", hits.length), amt: hourly(amt) ? t("payHourly", { range: cents(amt) }) : money(amt), covers: PAY.covers[+cov].toLowerCase() })
-    : t("payCount", { n: nOf("range", hits.length), p: nOf("posting", posts.size), c: nOf("company", cos.size) });
-  if (amt !== null && hits.length) {
+    ? t("payCountAmt", { p: nOf("posting", posts.size), c: nOf("company", cos.size), amt: hourly(amt) ? t("payHourly", { range: cents(amt) }) : money(amt), covers: PAY.covers[+cov].toLowerCase() })
+    : t("payCount", { p: nOf("posting", posts.size), c: nOf("company", cos.size) });
+  // 1 Dec ("all the added bits are a bit much and overloaded"): the lines between
+  // the filters and the table were cut to one count. Gone: the range count beside
+  // the posting count, the "Showing base pay ranges only" note (the covers box and
+  // the count both say it), "Levels are our match" (each row says what it matched),
+  // and the coverage note, which now opens with the by-company list. The role-type
+  // split only shows when no role type is chosen.
+  if (amt !== null && hits.length && role === "") {
     const fam = new Map();
     for (const pi of posts) { const f = PAY.families[PAY.postings[pi][1]]; fam.set(f, (fam.get(f) || 0) + 1); }
     countText += " " + t("payByRole", { list: [...fam].sort((a, b) => b[1] - a[1]).map(([f, n]) => f + " " + n).join(", ") });
   }
+  if (noDate.size) countText += " " + t("paySinceNoDate", { n: nOf("posting", noDate.size) });
+  // An amount that can't be read says so in the count line, which had its own line before.
+  if (amtRaw && amt === null) countText = t("payAmtBad");
   document.getElementById("pay-count").textContent = countText;
   if (topEls.role.value !== payEls.q.value) topEls.role.value = payEls.q.value;
   if (topEls.amt.value !== payEls.amt.value) topEls.amt.value = payEls.amt.value;
@@ -684,9 +700,11 @@ function renderPay() {
   if (coIdx >= 0) {
     const cv = PAY.coverage[String(coIdx)];
     covAll.hidden = true;
+    covP.hidden = !cv;
     covP.textContent = cv ? t("payCoverageCo", { company: selectedCompany.name, shown: cv[2], read: cv[0], ranged: cv[1] }) + " " + t("payCoverageNote") : "";
   } else {
-    covP.textContent = t("payCoverageNote");
+    covP.hidden = true;
+    document.getElementById("pay-coverage-note").textContent = t("payCoverageNote");
     covAll.hidden = false;
     document.getElementById("pay-coverage-summary").textContent = t("payCoverageSummary");
     const ul = document.getElementById("pay-coverage-list"); ul.replaceChildren();

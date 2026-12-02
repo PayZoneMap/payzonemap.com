@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="styles.css?v=ce6448c689">
+<link rel="stylesheet" href="styles.css?v=fa2b3f8801">
 
 </head>
 <body>
@@ -120,13 +120,13 @@
       <div><label for="pay-role" id="pay-role-label"></label><select id="pay-role"></select></div>
       <div><label for="pay-level" id="pay-level-label"></label><select id="pay-level"></select></div>
       <div><label for="pay-covers" id="pay-covers-label"></label><select id="pay-covers"></select></div>
+      <div><label for="pay-since" id="pay-since-label"></label><select id="pay-since"></select></div>
       <div class="grow"><label for="pay-q" id="pay-q-label"></label><input id="pay-q" type="search" autocomplete="off"></div>
       <div><label for="pay-amt" id="pay-amt-label"></label><input id="pay-amt" type="text" inputmode="decimal" autocomplete="off"></div>
     </div>
-    <p class="hint" id="pay-amt-note" aria-live="polite"></p>
     <p class="mapcap" id="pay-count" aria-live="polite"></p>
     <p class="hint" id="pay-coverage"></p>
-    <details class="paycov" id="pay-coverage-all"><summary id="pay-coverage-summary"></summary><ul id="pay-coverage-list"></ul></details>
+    <details class="paycov" id="pay-coverage-all"><summary id="pay-coverage-summary"></summary><p class="hint" id="pay-coverage-note"></p><ul id="pay-coverage-list"></ul></details>
     <div class="tablewrap">
       <table class="paytable">
         <thead><tr><th id="pth-job"></th><th id="pth-level"></th><th id="pth-range"></th><th id="pth-covers"></th></tr></thead>
@@ -163,7 +163,7 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="app.js?v=62b8036a60"></script>
+<script src="app.js?v=13ce1991eb"></script>
 <!-- 24 Nov: visit counts, to see which LinkedIn posts send people here
      (utm_campaign, see MyMetrics README "Tagged links"). count.js is GoatCounter's
      own script, kept here so the page runs a pinned copy; it counts once on load,
