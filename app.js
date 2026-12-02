@@ -1,6 +1,6 @@
 // Loaded from data.json, built by the private App repo. Nothing here decides
 // a zone; see zoneFor below.
-fetch("data.json?v=c18117980c").then(r => r.json()).then(main).catch(() => {
+fetch("data.json?v=cdae62375e").then(r => r.json()).then(main).catch(() => {
   document.getElementById("lede").textContent = "The zone data didn't load. Refresh the page to try again.";
 });
 
@@ -580,7 +580,7 @@ function payAmountOf(s) {
   const v = parseFloat(m[1]) * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1);
   return hr && v >= 1000 ? null : v;
 }
-fetch("pay.json?v=f85aeaaba7").then(r => r.ok ? r.json() : null).then(p => {
+fetch("pay.json?v=375245d37b").then(r => r.ok ? r.json() : null).then(p => {
   if (!p) return;
   PAY = p;
   payEls.role.append(new Option(t("payAny"), ""), ...p.families.map((f, i) => new Option(f, String(i))));
@@ -729,7 +729,9 @@ function renderPay() {
   const tb = document.getElementById("pay-rows"); tb.replaceChildren();
   for (const [ci, pi, zi, mn, mx, covers, lvlR, r8] of hits.slice(0, payShown)) {
     const co = DATA.companies.list[ci], post = PAY.postings[pi], tr = document.createElement("tr");
-    const tdJ = el("td"); const a = el("a", "", post[0]); a.href = post[3]; a.target = "_blank"; a.rel = "noopener";
+    // A posting whose link the build dropped (not a web link, 2 Dec) shows its title unlinked.
+    const tdJ = el("td"); const a = el(post[3] ? "a" : "span", "", post[0]);
+    if (post[3]) { a.href = post[3]; a.target = "_blank"; a.rel = "noopener"; }
     tdJ.append(el("div", "co", co.name), a, el("div", "sub", PAY.families[post[1]] + (post[4] ? " \u00b7 " + t("payPosted", { date: post[4] }) : "")
       + (post[7] ? " \u00b7 " + STR.payWorkNames[post[7]] : "")));
     const lv = lvlR || post[2];
