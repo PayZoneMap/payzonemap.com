@@ -1,6 +1,6 @@
 // Loaded from data.json, built by the private App repo. Nothing here decides
 // a zone; see zoneFor below.
-fetch("data.json?v=12120416d0").then(r => r.json()).then(main).catch(() => {
+fetch("data.json?v=c18117980c").then(r => r.json()).then(main).catch(() => {
   document.getElementById("lede").textContent = "The zone data didn't load. Refresh the page to try again.";
 });
 
@@ -144,6 +144,18 @@ const STR = {
   paySinceAny: "Any time",
   paySinceOpt: "Since {date}",
   paySinceNoDate: "{n} with no posted date left out.",
+  // Work type and distance (1 Dec). Work type is the posting's own words: the board's
+  // remote/hybrid/on-site field where it has one, or the location or title ("Remote US",
+  // "San Francisco (Hybrid)"). Distance runs from the chosen place to each town the
+  // posting lists, center to center; a metro counts from its first-named city.
+  payWork: "Work type",
+  payWorkNames: { "Remote": "Remote", "Hybrid": "Hybrid", "On-site": "On-site" },
+  payWorkNone: "{n} with no work type stated left out.",
+  payDist: "Distance",
+  payDistAny: "Any distance",
+  payDistOpt: "Within {n} miles of {place}",
+  payDistNoPlace: "Pick a town or city first",
+  payDistNone: "{n} whose town we couldn't read left out.",
   payNoLevel: "Level not stated",
   payCount: "{p} at {c}.",
   payNone: "No current postings match. Try another role, level or title.",
@@ -309,7 +321,7 @@ function render(place, isExample) {
 // messages still say what to do when it matters.
 for (const [id, key] of [["place-input","placePh"],["company-input","companyPh"],["role-input","rolePh"],["amt-input","payAmtPh"],["pay-amt","payAmtPh"]])
   document.getElementById(id).placeholder = t(key);
-for (const [id, key] of [["title","title"],["lede","lede"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
+for (const [id, key] of [["title","title"],["lede","lede"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
   ["example-flag","example"],["fact-housing-what","housingWhat"],["fact-band-what","bandWhat"],["table-heading","tableHeading"],
   ["th-co","thCo"],["th-zone","thZone"],["th-why","thWhy"],["th-src","thSrc"],["next-heading","nextHeading"],["terms-link","termsLink"],["story-link","storyLink"],["about-heading","aboutHeading"]]) {
   document.getElementById(id).textContent = t(key);
@@ -346,21 +358,26 @@ const KEYS = new Map();
 let TOWNS = [];
 const countyById = {};
 function keyOf(p) { let k = KEYS.get(p); if (!k) { k = norm(p.name || p.label); KEYS.set(p, k); } return k; }
-function countyPlace(fips, name, townName) {
+const countyAt = {};
+function countyPlace(fips, name, townName, at) {
   const base = placeForCounty(fips);
   if (!base) return null;
   const st = (stateByFips[fips.slice(0, 2)] || {}).st;
   return { ...base, answerId: base.id, hashId: "c" + fips, county: fips, countyName: name + ", " + st,
-           name: townName || name, label: (townName || name) + ", " + st, town: !!townName };
+           name: townName || name, label: (townName || name) + ", " + st, town: !!townName,
+           at: at || countyAt[fips] || null };
 }
-fetch("towns.json?v=5f16f29d2f").then(r => r.json()).then(lines => {
+fetch("towns.json?v=9929200f9b").then(r => r.json()).then(lines => {
+  // "name|ST|countyFips|c|lat|lon"; c only on counties, lat and lon (since 1 Dec, for the
+  // distance filter) blank when the Census has no center point.
+  const atOf = (lat, lon) => lat ? [+lat, +lon] : null;
   for (const line of lines) {
-    const [name, st, fips, isCounty] = line.split("|");
-    if (isCounty) countyById[fips] = name;
+    const [name, st, fips, isCounty, lat, lon] = line.split("|");
+    if (isCounty) { countyById[fips] = name; countyAt[fips] = atOf(lat, lon); }
   }
   for (const line of lines) {
-    const [name, st, fips, isCounty] = line.split("|");
-    const p = countyPlace(fips, countyById[fips] || fips, isCounty ? null : name);
+    const [name, st, fips, isCounty, lat, lon] = line.split("|");
+    const p = countyPlace(fips, countyById[fips] || fips, isCounty ? null : name, atOf(lat, lon));
     if (p) TOWNS.push(p);
   }
   if (location.hash.startsWith("#c")) fromHash();
@@ -543,7 +560,8 @@ let PAY = null, payShown = 50, payWhereTouched = false;
 // Role search (24 Nov, Randi): "Every zone" lets a role be looked up without
 // picking a place first. It starts on "Every zone" until a place is chosen.
 const payEls = { where: document.getElementById("pay-where"), role: document.getElementById("pay-role"), level: document.getElementById("pay-level"),
-  covers: document.getElementById("pay-covers"), since: document.getElementById("pay-since"), q: document.getElementById("pay-q"), amt: document.getElementById("pay-amt") };
+  covers: document.getElementById("pay-covers"), since: document.getElementById("pay-since"), work: document.getElementById("pay-work"),
+  dist: document.getElementById("pay-dist"), q: document.getElementById("pay-q"), amt: document.getElementById("pay-amt") };
 // Pay search (24 Nov, Randi): enter a number, see postings whose range includes
 // it. Ranges are matched only against ranges that cover the same kind of pay:
 // with "Any" chosen, it switches to base pay and says so. Counts, no averages.
@@ -562,7 +580,7 @@ function payAmountOf(s) {
   const v = parseFloat(m[1]) * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1);
   return hr && v >= 1000 ? null : v;
 }
-fetch("pay.json?v=dcd44abced").then(r => r.ok ? r.json() : null).then(p => {
+fetch("pay.json?v=f85aeaaba7").then(r => r.ok ? r.json() : null).then(p => {
   if (!p) return;
   PAY = p;
   payEls.role.append(new Option(t("payAny"), ""), ...p.families.map((f, i) => new Option(f, String(i))));
@@ -572,6 +590,8 @@ fetch("pay.json?v=dcd44abced").then(r => r.ok ? r.json() : null).then(p => {
   // from today, and shown as a date so nobody has to work out which week is meant.
   const back = d => new Date(Date.parse(p.snapshot + "T00:00:00Z") - d * 864e5).toISOString().slice(0, 10);
   payEls.since.append(new Option(t("paySinceAny"), ""), ...[7, 30, 90].map(d => new Option(t("paySinceOpt", { date: back(d) }), back(d))));
+  payEls.work.append(new Option(t("payAny"), ""), ...Object.entries(STR.payWorkNames).map(([v, name]) => new Option(name, v)));
+  payEls.dist.append(new Option("", ""), ...[25, 50, 100].map(n => new Option("", String(n))));
   payEls.where.append(new Option("", "here"), new Option(t("payWhereAll"), "all"));
   payEls.where.value = shownExample ? "all" : "here";
   for (const e of Object.values(payEls)) e.addEventListener("input", () => { payShown = 50; payWhereTouched ||= e === payEls.where; renderPay(); ring(document.getElementById("pay-section")); });
@@ -610,6 +630,19 @@ function ring(e) {
   e.classList.add("changed"); clearTimeout(ringTimers.get(e));
   ringTimers.set(e, setTimeout(() => e.classList.remove("changed"), 1400));
 }
+// Where distance is measured from: a town's or county's center point, or a metro's
+// first-named city ("Boston" for Boston-Cambridge-Newton). A state has none.
+function originOf(place) {
+  if (!place) return null;
+  if (place.at) return { at: place.at, label: place.label };
+  const m = place.metro;
+  return m && m.at ? { at: m.at, label: m.from + ", " + m.states[0] } : null;
+}
+function miles(a, b) {
+  const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.sqrt(h));
+}
 function renderPay() {
   const sec = document.getElementById("pay-section");
   if (!PAY || !shownPlace) { sec.hidden = true; return; }
@@ -629,8 +662,21 @@ function renderPay() {
   if (amt !== null && payEls.covers.value === "") { payEls.covers.value = "0"; payCoversAuto = true; }
   if (!amtRaw && payCoversAuto) { payEls.covers.value = ""; payCoversAuto = false; }
   if (payEls.covers.value !== "0") payCoversAuto = payCoversAuto && payEls.covers.value === "0";
+  const origin = originOf(shownPlace);
+  payEls.dist.disabled = !origin;
+  if (!origin) payEls.dist.value = "";
+  payEls.dist.options[0].text = origin ? t("payDistAny") : t("payDistNoPlace");
+  for (const o of [...payEls.dist.options].slice(1)) o.text = origin ? t("payDistOpt", { n: o.value, place: origin.label }) : "";
   const role = payEls.role.value, level = payEls.level.value, cov = payEls.covers.value, q = norm(payEls.q.value.trim()), since = payEls.since.value;
-  const noDate = new Set();
+  const work = payEls.work.value, dist = +payEls.dist.value;
+  const noDate = new Set(), noWork = new Set(), noPlace = new Set(), near = new Map();
+  // A remote posting passes any distance: where it lists a town, that's often only the
+  // company's office or the state it hires in.
+  const nearEnough = (pi, post) => {
+    if (post[7] === "Remote") return true;
+    if (!near.has(pi)) near.set(pi, post[8].some(i => miles(origin.at, PAY.places[i]) <= dist));
+    return near.get(pi);
+  };
   const hits = PAY.rows.filter(r => {
     const [ci, pi, zi, , , covers, lvlR] = r, post = PAY.postings[pi];
     if (coIdx >= 0 && ci !== coIdx) return false;
@@ -644,6 +690,10 @@ function renderPay() {
     if (amt !== null && (hourly(amt) !== hourly(r[4]) || amt < r[3] || amt > r[4])) return false;
     if (since && !post[4]) { noDate.add(pi); return false; }
     if (since && post[4] < since) return false;
+    if (work && !post[7]) { noWork.add(pi); return false; }
+    if (work && post[7] !== work) return false;
+    if (dist && post[7] !== "Remote" && !post[8].length) { noPlace.add(pi); return false; }
+    if (dist && !nearEnough(pi, post)) return false;
     return true;
   });
   // Every zone: keep each posting's zones together, highest-paid posting first.
@@ -668,6 +718,8 @@ function renderPay() {
     countText += " " + t("payByRole", { list: [...fam].sort((a, b) => b[1] - a[1]).map(([f, n]) => f + " " + n).join(", ") });
   }
   if (noDate.size) countText += " " + t("paySinceNoDate", { n: nOf("posting", noDate.size) });
+  if (noWork.size) countText += " " + t("payWorkNone", { n: nOf("posting", noWork.size) });
+  if (noPlace.size) countText += " " + t("payDistNone", { n: nOf("posting", noPlace.size) });
   // An amount that can't be read says so in the count line, which had its own line before.
   if (amtRaw && amt === null) countText = t("payAmtBad");
   document.getElementById("pay-count").textContent = countText;
@@ -678,7 +730,8 @@ function renderPay() {
   for (const [ci, pi, zi, mn, mx, covers, lvlR, r8] of hits.slice(0, payShown)) {
     const co = DATA.companies.list[ci], post = PAY.postings[pi], tr = document.createElement("tr");
     const tdJ = el("td"); const a = el("a", "", post[0]); a.href = post[3]; a.target = "_blank"; a.rel = "noopener";
-    tdJ.append(el("div", "co", co.name), a, el("div", "sub", PAY.families[post[1]] + (post[4] ? " \u00b7 " + t("payPosted", { date: post[4] }) : "")));
+    tdJ.append(el("div", "co", co.name), a, el("div", "sub", PAY.families[post[1]] + (post[4] ? " \u00b7 " + t("payPosted", { date: post[4] }) : "")
+      + (post[7] ? " \u00b7 " + STR.payWorkNames[post[7]] : "")));
     const lv = lvlR || post[2];
     const tdL = el("td"); tdL.append(el("div", "", lv ? (STR.levelNames[lv] || lv) : t("payNoLevel")));
     const word = lvlR ? r8 : post[6];
