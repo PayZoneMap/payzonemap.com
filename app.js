@@ -158,6 +158,19 @@ const STR = {
   payWorkNames: { "Remote": "Remote", "Hybrid": "Hybrid", "On-site": "On-site" },
   payWorkNone: "{n} with no work type stated left out.",
   payDist: "Distance",
+  // Canada (3 Dec). Ranges stay in Canadian dollars, never converted or mixed with US rows.
+  payCountry: "Country",
+  payCountries: { us: "United States", ca: "Canada" },
+  payProv: "Province",
+  payProvAny: "Any province",
+  payProvNone: "{n} that name no province left out.",
+  payCaWhere: "Canada",
+  payCad: "{range} CAD",
+  payHeadingCa: "Posted pay ranges in Canada",
+  payHeadingCaCo: "Posted pay ranges at {company} in Canada",
+  provNames: { AB: "Alberta", BC: "British Columbia", MB: "Manitoba", NB: "New Brunswick", NL: "Newfoundland and Labrador",
+    NS: "Nova Scotia", NT: "Northwest Territories", NU: "Nunavut", ON: "Ontario", PE: "Prince Edward Island",
+    QC: "Quebec", SK: "Saskatchewan", YT: "Yukon" },
   payDistAny: "Any distance",
   payDistOpt: "Within {n} miles of {place}",
   payDistNoPlace: "Pick a town or city first",
@@ -361,7 +374,7 @@ function render(place, isExample) {
 // messages still say what to do when it matters.
 for (const [id, key] of [["place-input","placePh"],["company-input","companyPh"],["role-input","rolePh"],["amt-input","payAmtPh"],["pay-amt","payAmtPh"]])
   document.getElementById(id).placeholder = t(key);
-for (const [id, key] of [["title","title"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
+for (const [id, key] of [["title","title"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-country-label","payCountry"],["pay-prov-label","payProv"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
   ["example-flag","example"],["fact-all-what","allShort"],["fact-housing-what","housingShort"],["fact-band-what","bandShort"],["table-heading","tableHeading"],
   ["th-co","thCo"],["th-zone","thZone"],["th-why","thWhy"],["th-src","thSrc"],["next-heading","nextHeading"],["terms-link","termsLink"],["story-link","storyLink"],["about-heading","aboutHeading"]]) {
   document.getElementById(id).textContent = t(key);
@@ -605,7 +618,8 @@ let PAY = null, payShown = 50, payWhereTouched = false;
 // picking a place first. It starts on "Every zone" until a place is chosen.
 const payEls = { where: document.getElementById("pay-where"), role: document.getElementById("pay-role"), level: document.getElementById("pay-level"),
   covers: document.getElementById("pay-covers"), since: document.getElementById("pay-since"), work: document.getElementById("pay-work"),
-  dist: document.getElementById("pay-dist"), q: document.getElementById("pay-q"), amt: document.getElementById("pay-amt") };
+  dist: document.getElementById("pay-dist"), q: document.getElementById("pay-q"), amt: document.getElementById("pay-amt"),
+  country: document.getElementById("pay-country"), prov: document.getElementById("pay-prov") };
 // Pay search (24 Nov, Randi): enter a number, see postings whose range includes
 // it. Ranges are matched only against ranges that cover the same kind of pay:
 // with "Any" chosen, it switches to base pay and says so. Counts, no averages.
@@ -624,7 +638,7 @@ function payAmountOf(s) {
   const v = parseFloat(m[1]) * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1);
   return hr && v >= 1000 ? null : v;
 }
-fetch("pay.json?v=375245d37b").then(r => r.ok ? r.json() : null).then(p => {
+fetch("pay.json?v=db33153311").then(r => r.ok ? r.json() : null).then(p => {
   if (!p) return;
   PAY = p;
   payEls.role.append(new Option(t("payAny"), ""), ...p.families.map((f, i) => new Option(f, String(i))));
@@ -637,6 +651,15 @@ fetch("pay.json?v=375245d37b").then(r => r.ok ? r.json() : null).then(p => {
   payEls.work.append(new Option(t("payAny"), ""), ...Object.entries(STR.payWorkNames).map(([v, name]) => new Option(name, v)));
   payEls.dist.append(new Option("", ""), ...[25, 50, 100].map(n => new Option("", String(n))));
   payEls.where.append(new Option("", "here"), new Option(t("payWhereAll"), "all"));
+  if (p.ca && p.ca.rows.length) {
+    payEls.country.append(...Object.entries(STR.payCountries).map(([v, name]) => new Option(name, v)));
+    const provs = [...new Set(p.ca.rows.flatMap(r => r[2]))].sort((a, b) => STR.provNames[a].localeCompare(STR.provNames[b]));
+    payEls.prov.append(new Option(t("payProvAny"), ""), ...provs.map(c => new Option(STR.provNames[c], c)));
+    document.getElementById("pay-country-box").hidden = false;
+    // How many Canadian ranges each posting has: the range's own label shows only
+    // when there's more than one (Tier 1 and Tier 2), so two rows can be told apart.
+    for (const r of p.ca.rows) caPer.set(r[1], (caPer.get(r[1]) || 0) + 1);
+  }
   payEls.where.value = shownExample ? "all" : "here";
   for (const e of Object.values(payEls)) e.addEventListener("input", () => { payShown = 50; payWhereTouched ||= e === payEls.where; renderPay(); ring(document.getElementById("pay-section")); });
   for (const [top, box] of [[topEls.role, payEls.q], [topEls.amt, payEls.amt]])
@@ -651,7 +674,16 @@ const nOf = (what, n) => STR.payN[what][n === 1 ? 0 : 1].replace("{n}", n.toLoca
 // under $1,000 is hourly and says so; it used to read as "$21 - $25" beside salaries.
 const hourly = mx => mx < 1000;
 const cents = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const payAmount = (mn, mx) => hourly(mx) ? t("payHourly", { range: cents(mn) + " \u2013 " + cents(mx) }) : money(mn) + " \u2013 " + money(mx);
+// cad (3 Dec): Canadian rows say CAD after the figures, before "an hour".
+const payAmount = (mn, mx, cad) => {
+  const range = hourly(mx) ? cents(mn) + " \u2013 " + cents(mx) : money(mn) + " \u2013 " + money(mx), r = cad ? t("payCad", { range }) : range;
+  return hourly(mx) ? t("payHourly", { range: r }) : r;
+};
+const caPer = new Map();
+const caWhere = r => {
+  const place = r[2].length ? r[2].map(c => STR.provNames[c]).join(", ") : t("payCaWhere"), lab = r[8] >= 0 ? PAY.ca.labels[r[8]] : "";
+  return place + (caPer.get(r[1]) > 1 && lab && lab.toLowerCase() !== place.toLowerCase() ? " \u00b7 " + lab : "");
+};
 // 1 Dec: "it doesnt look like anything is changing unless you scroll down." Until
 // then a role or pay amount typed at the top gave one count line and a "See the
 // postings" button, and the postings sat below the map and the full company table.
@@ -697,11 +729,17 @@ function renderPay() {
   // for the opening example, the place's zone once they choose one.
   if (!payWhereTouched) payEls.where.value = shownExample ? "all" : "here";
   payEls.where.options[0].text = t("payWhereHere", { place: shownPlace.label });
+  const ca = payEls.country.value === "ca";
+  document.getElementById("pay-where-box").hidden = ca;
+  document.getElementById("pay-dist-box").hidden = ca;
+  document.getElementById("pay-prov-box").hidden = !ca;
   const all = payEls.where.value === "all";
-  document.getElementById("pay-heading").textContent = all
+  document.getElementById("pay-heading").textContent = ca
+    ? (selectedCompany ? t("payHeadingCaCo", { company: selectedCompany.name }) : t("payHeadingCa"))
+    : all
     ? (selectedCompany ? t("payHeadingAllCo", { company: selectedCompany.name }) : t("payHeadingAll"))
     : selectedCompany ? t("payHeadingCo", { company: selectedCompany.name, place: shownPlace.label }) : t("payHeading", { place: shownPlace.label });
-  document.getElementById("pay-intro").textContent = t(all ? "payIntroAll" : "payIntro", { date: PAY.snapshot });
+  document.getElementById("pay-intro").textContent = t(all || ca ? "payIntroAll" : "payIntro", { date: PAY.snapshot });
   const amtRaw = payEls.amt.value.trim(), amt = amtRaw ? payAmountOf(amtRaw) : null;
   if (amt !== null && payEls.covers.value === "") { payEls.covers.value = "0"; payCoversAuto = true; }
   if (!amtRaw && payCoversAuto) { payEls.covers.value = ""; payCoversAuto = false; }
@@ -712,8 +750,8 @@ function renderPay() {
   payEls.dist.options[0].text = origin ? t("payDistAny") : t("payDistNoPlace");
   for (const o of [...payEls.dist.options].slice(1)) o.text = origin ? t("payDistOpt", { n: o.value, place: origin.label }) : "";
   const role = payEls.role.value, level = payEls.level.value, cov = payEls.covers.value, q = norm(payEls.q.value.trim()), since = payEls.since.value;
-  const work = payEls.work.value, dist = +payEls.dist.value;
-  const noDate = new Set(), noWork = new Set(), noPlace = new Set(), near = new Map();
+  const work = payEls.work.value, dist = ca ? 0 : +payEls.dist.value, prov = ca ? payEls.prov.value : "";
+  const noDate = new Set(), noWork = new Set(), noPlace = new Set(), noProv = new Set(), near = new Map();
   // A remote posting passes any distance: where it lists a town, that's often only the
   // company's office or the state it hires in.
   const nearEnough = (pi, post) => {
@@ -721,11 +759,14 @@ function renderPay() {
     if (!near.has(pi)) near.set(pi, post[8].some(i => miles(origin.at, PAY.places[i]) <= dist));
     return near.get(pi);
   };
-  const hits = PAY.rows.filter(r => {
+  // Canadian rows (3 Dec) have provinces where US rows have a zone: no zone or
+  // distance test; a province picked keeps rows naming it, and a remote posting that
+  // names no province, as a remote posting passes any distance.
+  const hits = (ca ? PAY.ca.rows : PAY.rows).filter(r => {
     const [ci, pi, zi, , , covers, lvlR] = r, post = PAY.postings[pi];
     if (coIdx >= 0 && ci !== coIdx) return false;
-    if (!all && zi !== -1 && ans[ci][0] !== zi) return false;
-    if (!all && zi === -1 && ans[ci][0] < 0) return false;
+    if (!ca && !all && zi !== -1 && ans[ci][0] !== zi) return false;
+    if (!ca && !all && zi === -1 && ans[ci][0] < 0) return false;
     if (role !== "" && String(post[1]) !== role) return false;
     if (cov !== "" && String(covers) !== cov) return false;
     const lv = lvlR || post[2];
@@ -738,17 +779,19 @@ function renderPay() {
     if (work && post[7] !== work) return false;
     if (dist && post[7] !== "Remote" && !post[8].length) { noPlace.add(pi); return false; }
     if (dist && !nearEnough(pi, post)) return false;
+    if (prov && !zi.length && post[7] !== "Remote") { noProv.add(pi); return false; }
+    if (prov && zi.length && !zi.includes(prov)) return false;
     return true;
   });
   // Every zone: keep each posting's zones together, highest-paid posting first.
-  if (all) {
+  if (all && !ca) {
     const top = new Map();
     for (const r of hits) top.set(r[1], Math.max(top.get(r[1]) || 0, r[4]));
     hits.sort((a, b) => top.get(b[1]) - top.get(a[1]) || a[1] - b[1] || a[2] - b[2]);
   } else hits.sort((a, b) => b[4] - a[4]);
   const posts = new Set(hits.map(r => r[1])), cos = new Set(hits.map(r => r[0]));
   let countText = !hits.length ? t("payNone") : amt !== null
-    ? t("payCountAmt", { p: nOf("posting", posts.size), c: nOf("company", cos.size), amt: hourly(amt) ? t("payHourly", { range: cents(amt) }) : money(amt), covers: PAY.covers[+cov].toLowerCase() })
+    ? t("payCountAmt", { p: nOf("posting", posts.size), c: nOf("company", cos.size), amt: hourly(amt) ? t("payHourly", { range: ca ? t("payCad", { range: cents(amt) }) : cents(amt) }) : ca ? t("payCad", { range: money(amt) }) : money(amt), covers: PAY.covers[+cov].toLowerCase() })
     : t("payCount", { p: nOf("posting", posts.size), c: nOf("company", cos.size) });
   // 1 Dec ("all the added bits are a bit much and overloaded"): the lines between
   // the filters and the table were cut to one count. Gone: the range count beside
@@ -764,6 +807,7 @@ function renderPay() {
   if (noDate.size) countText += " " + t("paySinceNoDate", { n: nOf("posting", noDate.size) });
   if (noWork.size) countText += " " + t("payWorkNone", { n: nOf("posting", noWork.size) });
   if (noPlace.size) countText += " " + t("payDistNone", { n: nOf("posting", noPlace.size) });
+  if (noProv.size) countText += " " + t("payProvNone", { n: nOf("posting", noProv.size) });
   // An amount that can't be read says so in the count line, which had its own line before.
   if (amtRaw && amt === null) countText = t("payAmtBad");
   document.getElementById("pay-count").textContent = countText;
@@ -771,7 +815,8 @@ function renderPay() {
   if (topEls.amt.value !== payEls.amt.value) topEls.amt.value = payEls.amt.value;
   payPlace(!!(payEls.q.value.trim() || amtRaw));
   const tb = document.getElementById("pay-rows"); tb.replaceChildren();
-  for (const [ci, pi, zi, mn, mx, covers, lvlR, r8] of hits.slice(0, payShown)) {
+  for (const r of hits.slice(0, payShown)) {
+    const [ci, pi, zi, mn, mx, covers, lvlR, r8] = r, where = ca ? caWhere(r) : zi === -1 ? t("payAnyZone") : DATA.companies.list[ci].zones[zi];
     const co = DATA.companies.list[ci], post = PAY.postings[pi], tr = document.createElement("tr");
     // A posting whose link the build dropped (not a web link, 2 Dec) shows its title unlinked.
     const tdJ = el("td"); const a = el(post[3] ? "a" : "span", "", post[0]);
@@ -782,21 +827,23 @@ function renderPay() {
     const tdL = el("td"); tdL.append(el("div", "", lv ? (STR.levelNames[lv] || lv) : t("payNoLevel")));
     const word = lvlR ? r8 : post[6];
     if (lv) tdL.append(el("div", "sub", word ? (lvlR ? t("payFromRange", { word }) : t("payFromTitle", { word })) : ""));
-    const tdR = el("td"); tdR.append(el("div", "amt", payAmount(mn, mx)));
-    tdR.append(el("div", "sub", zi === -1 ? t("payAnyZone") : co.zones[zi]));
+    const tdR = el("td"); tdR.append(el("div", "amt", payAmount(mn, mx, ca)));
+    tdR.append(el("div", "sub", where));
     const tdC = el("td"); tdC.append(el("span", "tag", PAY.covers[covers]));
     if (post[5].length) tdC.append(el("div", "sub", t("payAlso", { what: post[5].map(w => STR.payAlsoWords[w]).join(", ") })));
     const wr = el("a", "wrong", t("wrong"));
     wr.href = "mailto:" + t("contactEmail") + "?subject=" + encodeURIComponent(t("payWrongSubject", { company: co.name, title: post[0] }))
       + "&body=" + encodeURIComponent(t("payWrongBody", { title: post[0], company: co.name, level: lv ? (STR.levelNames[lv] || lv) : t("payNoLevel"),
-        range: payAmount(mn, mx), zone: zi === -1 ? t("payAnyZone") : co.zones[zi], covers: PAY.covers[covers], url: post[3],
+        range: payAmount(mn, mx, ca), zone: where, covers: PAY.covers[covers], url: post[3],
         page: location.origin + location.pathname + location.hash }));
     tdC.append(wr);
     tr.append(tdJ, tdL, tdR, tdC); tb.append(tr);
   }
   // Coverage: postings without a range are data too (DevOps Docket review).
   const covP = document.getElementById("pay-coverage"), covAll = document.getElementById("pay-coverage-all");
-  if (coIdx >= 0) {
+  // The coverage counts are of US postings, so they don't show for Canada (3 Dec).
+  if (ca) { covP.hidden = true; covAll.hidden = true; }
+  else if (coIdx >= 0) {
     const cv = PAY.coverage[String(coIdx)];
     covAll.hidden = true;
     covP.hidden = !cv;

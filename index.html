@@ -121,13 +121,17 @@
     <h2 id="pay-heading" tabindex="-1"></h2>
     <p class="hint" id="pay-intro"></p>
     <div class="payfilters">
-      <div><label for="pay-where" id="pay-where-label"></label><select id="pay-where"></select></div>
+      <!-- 3 Dec: Canada. Country shows once pay.json has Canadian rows; picking Canada
+           swaps Location and Distance (US zones and US towns) for Province. -->
+      <div id="pay-country-box" hidden><label for="pay-country" id="pay-country-label"></label><select id="pay-country"></select></div>
+      <div id="pay-prov-box" hidden><label for="pay-prov" id="pay-prov-label"></label><select id="pay-prov"></select></div>
+      <div id="pay-where-box"><label for="pay-where" id="pay-where-label"></label><select id="pay-where"></select></div>
       <div><label for="pay-role" id="pay-role-label"></label><select id="pay-role"></select></div>
       <div><label for="pay-level" id="pay-level-label"></label><select id="pay-level"></select></div>
       <div><label for="pay-covers" id="pay-covers-label"></label><select id="pay-covers"></select></div>
       <div><label for="pay-since" id="pay-since-label"></label><select id="pay-since"></select></div>
       <div><label for="pay-work" id="pay-work-label"></label><select id="pay-work"></select></div>
-      <div><label for="pay-dist" id="pay-dist-label"></label><select id="pay-dist"></select></div>
+      <div id="pay-dist-box"><label for="pay-dist" id="pay-dist-label"></label><select id="pay-dist"></select></div>
       <div class="grow"><label for="pay-q" id="pay-q-label"></label><input id="pay-q" type="search" autocomplete="off"></div>
       <div><label for="pay-amt" id="pay-amt-label"></label><input id="pay-amt" type="text" inputmode="decimal" autocomplete="off"></div>
     </div>
@@ -172,7 +176,7 @@
 <!-- 2 Dec: topojson-client 3.1.0 (ISC licence), served from this site as is,
      not from a CDN, so only files from this repo run on the page. -->
 <script src="topojson-client.min.js?v=25cd02ae48"></script>
-<script src="app.js?v=0d22f40467"></script>
+<script src="app.js?v=e79bbc68d1"></script>
 <!-- 24 Nov: visit counts, to see which LinkedIn posts send people here
      (utm_campaign, see MyMetrics README "Tagged links"). count.js is GoatCounter's
      own script, kept here so the page runs a pinned copy; it counts once on load,
