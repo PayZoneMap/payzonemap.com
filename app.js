@@ -1,7 +1,8 @@
 // Loaded from data.json, built by the private App repo. Nothing here decides
 // a zone; see zoneFor below.
 fetch("data.json?v=cdae62375e").then(r => r.json()).then(main).catch(() => {
-  document.getElementById("lede").textContent = "The zone data didn't load. Refresh the page to try again.";
+  const lede = document.getElementById("lede");
+  lede.textContent = "The zone data didn't load. Refresh the page to try again."; lede.hidden = false;
 });
 
 function main(DATA) {
@@ -10,7 +11,8 @@ function main(DATA) {
 const STR = {
   title: "Which pay zone am I in?",
   lede: "Remote jobs often set pay by location zone, and every company draws its zones differently. Search by place, company, role or pay.",
-  placeLabel: "Where do you live?",
+  tipLabel: "More info",
+  placeLabel: "Location",
   companyLabel: "Company",
   companyPh: "Any company",
   companyNoMatch: "No company matches \u201c{q}\u201d yet. Suggest one at hello@payzonemap.com.",
@@ -56,10 +58,15 @@ const STR = {
   optState: "rest of state",
   elsewhere: "Elsewhere in {state}",
   noMatch: "No place matches \u201c{q}\u201d. Try a nearby larger city or your state name.",
-  example: "Example: Denver. Pick your own place above.",
+  example: "Example: Denver",
+  // Place card (2 Dec): a short label under each number; the longer note is in its ? hint.
+  allShort: "Prices",
   allWhat: "Prices vs. the US average (100), {year}",
   allWhatState: "{state} average vs. the US (100), {year}. Includes its cities.",
+  housingShort: "Housing",
   housingWhat: "Housing costs vs. the US average",
+  bandShort: "Cost of living",
+  typicalShort: "{n} companies",
   above: "{n}% above",
   below: "{n}% below",
   even: "Even",
@@ -69,7 +76,6 @@ const STR = {
   mapCompany: "Company",
   mapLoading: "Loading the map\u2026",
   mapFailed: "The map didn't load. The table below has every zone.",
-  mapHint: "Tap or hover over a county to see its zone. Tap to look it up.",
   mapCounty: "{county}, {st}: {place}. {zone} at {company}.",
   mapNotListed: "not listed",
   youAreHere: "Outlined: {place}",
@@ -227,6 +233,39 @@ function zoneFor(co, place) {
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
+// "?" hints (2 Dec, asked for: less text on the page). A longer note sits behind a
+// small button: it opens on hover where there is a mouse, and on tap, click or
+// Enter everywhere (hover alone would leave phones and keyboards out). The note
+// is the button's description, so a screen reader hears it on focus.
+function setTip(id, text) {
+  const box = document.getElementById(id);
+  box.hidden = !text;
+  if (!box.firstChild) {
+    const b = el("button", "tip-btn", "?"); b.type = "button";
+    const note = el("span", "tip-text"); note.id = id + "-text";
+    b.setAttribute("aria-label", t("tipLabel")); b.setAttribute("aria-expanded", "false");
+    b.setAttribute("aria-describedby", note.id);
+    b.addEventListener("click", e => { e.stopPropagation(); openTip(box, b.getAttribute("aria-expanded") !== "true"); });
+    box.addEventListener("mouseenter", () => fitTip(box));
+    box.append(b, note);
+  }
+  box.lastChild.textContent = text || "";
+}
+function openTip(box, open) {
+  for (const b of document.querySelectorAll('.tip-btn[aria-expanded="true"]')) b.setAttribute("aria-expanded", "false");
+  if (open) { box.firstChild.setAttribute("aria-expanded", "true"); fitTip(box); }
+}
+// Keeps the note on screen: a ? near the right edge would push it past the window.
+function fitTip(box) {
+  const note = box.lastChild; note.style.left = "";
+  requestAnimationFrame(() => {
+    const r = note.getBoundingClientRect(), over = r.right - (document.documentElement.clientWidth - 8);
+    if (r.width && over > 0) note.style.left = -over + "px";
+  });
+}
+document.addEventListener("click", () => openTip(null, false));
+document.addEventListener("keydown", e => { if (e.key === "Escape") openTip(null, false); });
+
 function render(place, isExample) {
   document.getElementById("example-flag").hidden = !isExample;
   document.getElementById("place-kind").textContent = place.county
@@ -235,15 +274,16 @@ function render(place, isExample) {
   document.getElementById("place-name").textContent = place.label;
   const all = place.kind === "metro" ? place.metro.all : place.state.all;
   document.getElementById("fact-all").textContent = pct(all);
-  document.getElementById("fact-all-what").textContent = place.kind === "metro"
-    ? t("allWhat", { year: DATA.year }) : t("allWhatState", { state: place.state.name, year: DATA.year });
+  setTip("fact-all-tip", place.kind === "metro"
+    ? t("allWhat", { year: DATA.year }) : t("allWhatState", { state: place.state.name, year: DATA.year }));
   const hb = document.getElementById("fact-housing-box");
   hb.hidden = place.kind !== "metro";
   if (place.kind === "metro") document.getElementById("fact-housing").textContent = pct(place.metro.housing);
   document.getElementById("fact-band").textContent = band(all);
   const cs = DATA.consensus[place.answerId || place.id];
   document.getElementById("fact-typical").textContent = cs[3] ? STR.typical[typicalIdx(cs)] : STR.typicalNone;
-  document.getElementById("fact-typical-what").textContent = cs[3] ? t("typicalWhat", { n: cs[3], t: cs[0], m: cs[1], b: cs[2] }) : "";
+  document.getElementById("fact-typical-what").textContent = cs[3] ? t("typicalShort", { n: cs[3] }) : "";
+  setTip("fact-typical-tip", cs[3] ? t("typicalWhat", { n: cs[3], t: cs[0], m: cs[1], b: cs[2] }) : "");
 
   const rows = document.getElementById("rows");
   rows.replaceChildren();
@@ -321,11 +361,14 @@ function render(place, isExample) {
 // messages still say what to do when it matters.
 for (const [id, key] of [["place-input","placePh"],["company-input","companyPh"],["role-input","rolePh"],["amt-input","payAmtPh"],["pay-amt","payAmtPh"]])
   document.getElementById(id).placeholder = t(key);
-for (const [id, key] of [["title","title"],["lede","lede"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
-  ["example-flag","example"],["fact-housing-what","housingWhat"],["fact-band-what","bandWhat"],["table-heading","tableHeading"],
+for (const [id, key] of [["title","title"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
+  ["example-flag","example"],["fact-all-what","allShort"],["fact-housing-what","housingShort"],["fact-band-what","bandShort"],["table-heading","tableHeading"],
   ["th-co","thCo"],["th-zone","thZone"],["th-why","thWhy"],["th-src","thSrc"],["next-heading","nextHeading"],["terms-link","termsLink"],["story-link","storyLink"],["about-heading","aboutHeading"]]) {
   document.getElementById(id).textContent = t(key);
 }
+setTip("intro-tip", t("lede"));
+setTip("fact-housing-tip", t("housingWhat"));
+setTip("fact-band-tip", t("bandWhat"));
 {
   const c = document.getElementById("contact");
   const mail = el("a", "", t("contactEmail")); mail.href = "mailto:" + t("contactEmail");
@@ -479,7 +522,8 @@ function paintMap() {
     const li = el("li"); const sw = el("span", "swatch"); sw.style.background = col;
     li.append(sw, el("span", "", name)); leg.append(li);
   }
-  mapCap.textContent = t("mapHint");
+  // No standing "tap or hover" line (cut 2 Dec); the caption fills when a county is picked.
+  mapCap.textContent = "";
 }
 function outlinePlace(place) {
   currentPlace = place;

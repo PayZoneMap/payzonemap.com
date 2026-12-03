@@ -29,15 +29,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="styles.css?v=f28a106f64">
+<link rel="stylesheet" href="styles.css?v=b69e05de54">
 
 </head>
 <body>
 <main>
   <header class="intro">
     <a class="brandmark" href="/"><img src="/brand/logo.svg" alt="" width="40" height="40"><span>PayZoneMap</span></a>
-    <h1 id="title"></h1>
-    <p class="lede" id="lede"></p>
+    <!-- 2 Dec: the intro sentence moved behind the ? beside the heading (less text
+         on the page). It sits in the h1 so it follows the last word on a phone;
+         aria-labelledby keeps the heading's name to the title. The lede paragraph
+         stays, hidden, for the "didn't load" message. -->
+    <h1 aria-labelledby="title"><span id="title"></span><span class="tip" id="intro-tip"></span></h1>
+    <p class="lede" id="lede" hidden></p>
   </header>
 
   <div class="searches" role="search">
@@ -80,10 +84,10 @@
       <h2 id="place-name"></h2>
     </div>
     <div class="facts">
-      <div class="fact"><span class="big num" id="fact-all"></span><span class="what" id="fact-all-what"></span></div>
-      <div class="fact" id="fact-housing-box"><span class="big num" id="fact-housing"></span><span class="what" id="fact-housing-what"></span></div>
-      <div class="fact"><span class="big" id="fact-band"></span><span class="what" id="fact-band-what"></span></div>
-      <div class="fact"><span class="big" id="fact-typical"></span><span class="what" id="fact-typical-what"></span></div>
+      <div class="fact"><span class="big num" id="fact-all"></span><span class="what"><span id="fact-all-what"></span><span class="tip" id="fact-all-tip"></span></span></div>
+      <div class="fact" id="fact-housing-box"><span class="big num" id="fact-housing"></span><span class="what"><span id="fact-housing-what"></span><span class="tip" id="fact-housing-tip"></span></span></div>
+      <div class="fact"><span class="big" id="fact-band"></span><span class="what"><span id="fact-band-what"></span><span class="tip" id="fact-band-tip"></span></span></div>
+      <div class="fact"><span class="big" id="fact-typical"></span><span class="what"><span id="fact-typical-what"></span><span class="tip" id="fact-typical-tip"></span></span></div>
     </div>
   </section>
 
@@ -168,7 +172,7 @@
 <!-- 2 Dec: topojson-client 3.1.0 (ISC licence), served from this site as is,
      not from a CDN, so only files from this repo run on the page. -->
 <script src="topojson-client.min.js?v=25cd02ae48"></script>
-<script src="app.js?v=a59b47734e"></script>
+<script src="app.js?v=0d22f40467"></script>
 <!-- 24 Nov: visit counts, to see which LinkedIn posts send people here
      (utm_campaign, see MyMetrics README "Tagged links"). count.js is GoatCounter's
      own script, kept here so the page runs a pinned copy; it counts once on load,
