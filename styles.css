@@ -124,6 +124,12 @@ td.co { font-weight: 600; }
 tr:has(+ tr.more:not([hidden])) > td { border-bottom: 0; }
 tr.more > td { padding-top: 0; font-size: 0.9rem; display: table-cell; }
 tr.more p { margin: 0 0 0.35rem; max-width: 60rem; }
+/* 4 Dec: the company's zone list and its postings in your zone. */
+.more-zones, .more-roles { margin: 0.5rem 0 0.6rem; max-width: 60rem; }
+tr.more .more-head { font-weight: 600; margin-bottom: 0.25rem; }
+.more-zones .zonelist { gap: 0.35rem; }
+.more-zones .zonelist li.yours { border-left: 3px solid var(--accent); padding-left: 0.5rem; }
+.more-list { margin: 0 0 0.3rem; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
 .src { font-size: 0.85rem; }
 .src .date { color: var(--muted); display: block; }
 /* Zone table bar (3 Dec): labels beside their dropdowns on one line, the

@@ -90,6 +90,12 @@ const STR = {
   tableKindOpts: ["All companies", "Zones by place", "A range per city", "One US range"],
   tableCount: "{n} of {total} companies",
   rank: "{band} of their scale: {pos} of {count} zones",
+  // 4 Dec: the details row's zone list and postings.
+  moreZones: "Their zones",
+  moreYours: "your zone",
+  moreRoles: "Postings with a pay range in your zone",
+  moreRolesNone: "No postings with a pay range in your zone (read {date}).",
+  moreRolesAll: "See all {n} in posted pay ranges",
   wrong: "Was this wrong?",
   reportedLabel: "Reported by people: ",
   reportedOne: "1 was told {zone}",
@@ -316,8 +322,9 @@ function render(place, isExample) {
   // "Published: in job postings (Nov 2026)", a note per one-range company
   // saying it posts one range) and moved into a details row that the company
   // name opens: where the zone sits on the scale, the company's own words on
-  // location, notes, published date, reports and "Was this wrong?". The
-  // details row is also where roles in the place's zone can go later.
+  // location, notes, published date, reports and "Was this wrong?". 4 Dec:
+  // also the company's zone list and its postings in the place's zone
+  // (fillMore, below).
   let n = 0;
   for (const { co, z } of tableItems(place)) {
     const tr = document.createElement("tr");
@@ -327,8 +334,13 @@ function render(place, isExample) {
     btn.type = "button";
     btn.setAttribute("aria-expanded", "false");
     btn.setAttribute("aria-controls", moreId);
+    // The zone list and postings are filled on first open: built for every row
+    // up front, the postings lookup would go over 65,855 ranges per company.
+    const zBox = el("div", "more-zones"), rBox = el("div", "more-roles");
+    let filled = false;
     btn.addEventListener("click", () => {
       const open = btn.getAttribute("aria-expanded") !== "true";
+      if (open && !filled) filled = fillMore(co, place, z, zBox, rBox);
       btn.setAttribute("aria-expanded", String(open));
       more.hidden = !open;
     });
@@ -359,6 +371,7 @@ function render(place, isExample) {
       if (lk) detail.push(el("p", "", t("likely", { band: STR.bandLower[lk.band], k: lk.k, n: lk.n })));
     }
     tr.append(tdZ);
+    detail.push(zBox, rBox);
 
     const tdW = el("td", "why");
     tdW.append(el("div", "", z.why));
@@ -404,6 +417,79 @@ function render(place, isExample) {
     more.append(tdM);
     rows.append(tr, more);
   }
+}
+
+// Details row, filled when it first opens (4 Dec, Randi: click the company
+// name "to see more info and maybe roles its offers if any in my payzone").
+// The zone list is the company panel's list, with the place's own zone
+// marked in words; a one-range company has one zone, so it has no list. The
+// postings are the pay section's for this place (the same zone test), up to
+// five, newest posted first, each with what its range covers; the rest are
+// one click away in the pay section. A Not listed place has no zone to
+// match, so it gets no postings line. Returns false until pay.json is in.
+const MORE_ROLES = 5;
+let payByCo = null;
+function fillMore(co, place, z, zBox, rBox) {
+  const ci = DATA.companies.list.indexOf(co), zl = DATA.zoneLists[ci];
+  zBox.replaceChildren(); rBox.replaceChildren();
+  if (!co.one_range && co.zones.length > 1) {
+    const ul = el("ul", "zonelist");
+    co.zones.forEach((zn, i) => {
+      const li = el("li"), parts = [...zl.zones[i].metros, ...zl.zones[i].states];
+      if (zl.zones[i].rest) parts.push(t("companyRest"));
+      const nm = el("span", "zname", zn);
+      if (zn === z.zone) { li.className = "yours"; nm.append(" (" + t("moreYours") + ")"); }
+      li.append(nm);
+      if (parts.length) li.append(el("span", "zplaces", parts.join(" \u00b7 ")));
+      ul.append(li);
+    });
+    if (zl.unlisted) { const li = el("li"); li.append(el("span", "zplaces", t("companyUnlisted", { text: zl.unlisted }))); ul.append(li); }
+    zBox.append(el("p", "more-head", t("moreZones")), ul);
+  }
+  zBox.hidden = !zBox.firstChild;
+  rBox.hidden = true;
+  if (!PAY) return false;
+  if (!z.zone) return true;
+  if (!payByCo) {
+    payByCo = new Map();
+    for (const r of PAY.rows) { if (!payByCo.has(r[0])) payByCo.set(r[0], []); payByCo.get(r[0]).push(r); }
+  }
+  const zi = co.zones.indexOf(z.zone);
+  // A posting can have two ranges for one zone (760 do: base and on-target,
+  // say). One line per posting, its ranges side by side, each with what it covers.
+  const byPost = new Map();
+  for (const r of payByCo.get(ci) || []) {
+    if (r[2] !== -1 && r[2] !== zi) continue;
+    if (!byPost.has(r[1])) byPost.set(r[1], []);
+    byPost.get(r[1]).push(r);
+  }
+  const posts = [...byPost.keys()].sort((a, b) => (PAY.postings[b][4] || "").localeCompare(PAY.postings[a][4] || "") || a - b);
+  const cv = PAY.coverage[String(ci)];
+  if (!posts.length) {
+    if (!cv) return true;
+    rBox.append(el("p", "note", t("moreRolesNone", { date: cv[3] || PAY.snapshot })));
+  } else {
+    const ul = el("ul", "more-list");
+    for (const pi of posts.slice(0, MORE_ROLES)) {
+      const post = PAY.postings[pi], li = el("li"), a = el(post[3] ? "a" : "span", "", post[0]);
+      if (post[3]) { a.href = post[3]; a.target = "_blank"; a.rel = "noopener"; }
+      const ranges = byPost.get(pi).map(r => payAmount(r[3], r[4]) + " " + PAY.covers[r[5]].toLowerCase()).join("; ");
+      li.append(a, " \u00b7 " + ranges + (post[4] ? " \u00b7 " + t("payPosted", { date: post[4] }) : ""));
+      ul.append(li);
+    }
+    rBox.append(el("p", "more-head", t("moreRoles")), ul);
+    if (posts.length > MORE_ROLES) {
+      const b = el("button", "linkbtn", t("moreRolesAll", { n: posts.length })); b.type = "button";
+      b.addEventListener("click", () => {
+        payWhereTouched = true; payEls.where.value = "here"; payEls.country.value = "us";
+        chooseCompany(co);
+        document.getElementById("pay-section").scrollIntoView({ block: "start" });
+      });
+      rBox.append(b);
+    }
+  }
+  rBox.hidden = false;
+  return true;
 }
 
 // Zone table sorting and filters (3 Dec, Randi: "sort/filter the table of
