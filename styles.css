@@ -118,8 +118,21 @@ td.co { font-weight: 600; }
 .reported { margin-top: 0.45rem; padding: 0.35rem 0.5rem; border-left: 3px solid var(--warn); background: var(--warn-soft); font-size: 0.85rem; border-radius: 0 4px 4px 0; }
 .wrong { display: inline-block; margin-top: 0.4rem; font-size: 0.85rem; }
 .note { font-size: 0.85rem; color: var(--muted); margin-top: 0.3rem; }
+/* 3 Dec: the company name opens a details row under it. */
+.co-btn { font: inherit; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.co-btn[aria-expanded="true"] { color: var(--ink); }
+tr:has(+ tr.more:not([hidden])) > td { border-bottom: 0; }
+tr.more > td { padding-top: 0; font-size: 0.9rem; display: table-cell; }
+tr.more p { margin: 0 0 0.35rem; max-width: 60rem; }
 .src { font-size: 0.85rem; }
 .src .date { color: var(--muted); display: block; }
+/* Zone table bar (3 Dec): labels beside their dropdowns on one line, the
+   count at the end, and no extra gap above the table. */
+.tablebar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+.tablebar > span { display: flex; align-items: center; gap: 0.5rem; }
+.tablebar label { font-weight: 600; font-size: 0.9rem; }
+.tablebar select { font: inherit; font-size: 0.95rem; padding: 0.35rem 0.6rem; border: 2px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.tablebar .count { margin-left: auto; color: var(--muted); font-size: 0.9rem; }
 
 /* Map */
 .mapsec { display: grid; gap: 0.8rem; }
@@ -152,7 +165,7 @@ td.co { font-weight: 600; }
    After the select rules above, whose background shorthand would clear it.
    Drawn here instead, from two gradient triangles so it takes the theme's colour,
    with room kept to its right. */
-.payfilters select, .mapbar select { appearance: none; -webkit-appearance: none; padding-right: 2.4rem;
+.payfilters select, .mapbar select, .tablebar select { appearance: none; -webkit-appearance: none; padding-right: 2.4rem;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - 1.15rem) 55%, calc(100% - 0.8rem) 55%; background-size: 0.36rem 0.36rem; background-repeat: no-repeat; }
 .paytable .amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }

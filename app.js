@@ -1,6 +1,6 @@
 // Loaded from data.json, built by the private App repo. Nothing here decides
 // a zone; see zoneFor below.
-fetch("data.json?v=b0030701c8").then(r => r.json()).then(main).catch(() => {
+fetch("data.json?v=6b69858dbc").then(r => r.json()).then(main).catch(() => {
   const lede = document.getElementById("lede");
   lede.textContent = "The zone data didn't load. Refresh the page to try again."; lede.hidden = false;
 });
@@ -31,7 +31,6 @@ const STR = {
   // rather than left out, and says plainly that location still counts.
   oneRangeKind: "one US range",
   oneRangeCompanyKind: "Pay at",
-  oneRangeRank: "No zones published",
   oneRangeBasis: "Location still counts: ",
   oneRangeNoLoc: "Location: their postings don't say whether it changes pay",
   oneRangeEverywhere: "everywhere in the US",
@@ -84,6 +83,12 @@ const STR = {
   thZone: "Your zone",
   thWhy: "Why",
   thSrc: "Source",
+  // 3 Dec: the zone table's sort and filter bar.
+  tableSort: "Sort by",
+  tableSortOpts: ["Company name", "Your zone", "Source site", "Newest published", "Newest checked"],
+  tableKind: "Kind",
+  tableKindOpts: ["All companies", "Zones by place", "A range per city", "One US range"],
+  tableCount: "{n} of {total} companies",
   rank: "{band} of their scale: {pos} of {count} zones",
   wrong: "Was this wrong?",
   reportedLabel: "Reported by people: ",
@@ -141,6 +146,9 @@ const STR = {
   payWhereHere: "{place}",
   payWhereAll: "Every zone",
   payIntro: "Ranges from each company's own postings, read {date}.",
+  // 3 Dec: each company's newest read is used (Workday is read on another day,
+  // and a company that comes back empty keeps its last read for two weeks).
+  payIntroSpan: "Ranges from each company's own postings, read between {from} and {to}.",
   payRole: "Role type",
   payLevel: "Level",
   payCovers: "What the range covers",
@@ -186,9 +194,10 @@ const STR = {
   payAnyZone: "same in every location",
   payFromTitle: "matched from the title word \u201c{word}\u201d",
   payFromRange: "from the range label \u201c{word}\u201d",
-  payCoverageCo: "At {company}, {shown} of {read} current US postings show a range we can match to a zone; {ranged} list a range at all.",
+  payCoverageCo: "At {company}, read {date}: {shown} of {read} current US postings show a range we can match to a zone; {ranged} list a range at all.",
   payCoverageSummary: "How complete this is, by company",
   payCoverageLine: "{company}: {shown} of {read} current US postings shown ({ranged} list a range)",
+  payCoverageLineDated: "{company}, read {date}: {shown} of {read} current US postings shown ({ranged} list a range)",
   // 500 since 26 Nov (was 150). Boards that come as one list are read whole.
   payCoverageNote: "Postings without a range we can match to a zone aren't shown. We read up to 500 postings per company each week, or the whole board where it comes as one list.",
   payWrongSubject: "Pay range report: {company}, {title}",
@@ -300,31 +309,73 @@ function render(place, isExample) {
 
   const rows = document.getElementById("rows");
   rows.replaceChildren();
-  for (const co of (selectedCompany ? [selectedCompany] : DATA.companies.list)) {
-    const z = zoneFor(co, place);
+  // 3 Dec (Randi: "too much info in the table ... too much repeated data"):
+  // a row shows the company, its zone and ladder, the match and whether the
+  // zone follows home or work, and the source with its Checked date. The rest
+  // was the same words on most rows (722 "No zones published", 794
+  // "Published: in job postings (Nov 2026)", a note per one-range company
+  // saying it posts one range) and moved into a details row that the company
+  // name opens: where the zone sits on the scale, the company's own words on
+  // location, notes, published date, reports and "Was this wrong?". The
+  // details row is also where roles in the place's zone can go later.
+  let n = 0;
+  for (const { co, z } of tableItems(place)) {
     const tr = document.createElement("tr");
-    tr.append(el("td", "co", co.name));
+    const more = el("tr", "more"), moreId = "more-" + n++;
+    more.id = moreId; more.hidden = true;
+    const btn = el("button", "co-btn", co.name);
+    btn.type = "button";
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-controls", moreId);
+    btn.addEventListener("click", () => {
+      const open = btn.getAttribute("aria-expanded") !== "true";
+      btn.setAttribute("aria-expanded", String(open));
+      more.hidden = !open;
+    });
+    const tdC = el("td", "co");
+    tdC.append(btn);
+    tr.append(tdC);
 
     const tdZ = document.createElement("td");
+    const detail = [];
     if (z.zone && (co.one_range || co.city_zones || co.zones.length === 1)) {
       // One zone and no "all other places" (27 Nov: Tubi's high cost labor markets,
       // Revolution Medicines' Redwood City) isn't a scale; it read "Highest of 1 zones".
-      tdZ.append(el("div", "zone", z.zone), el("div", "rank", t(co.one_range ? "oneRangeRank" : co.city_zones ? "cityRank" : "onlyZoneRank")));
+      tdZ.append(el("div", "zone", z.zone));
+      if (!co.one_range) detail.push(el("p", "", t(co.city_zones ? "cityRank" : "onlyZoneRank")));
     } else if (z.zone) {
       const pos = co.zones.indexOf(z.zone);
       tdZ.append(el("div", "zone", z.label || z.zone));
       const lad = el("div", "ladder"); lad.setAttribute("aria-hidden", "true");
       co.zones.forEach((_, i) => lad.append(el("span", i === pos ? "on" : "")));
+      tdZ.append(lad);
       const bw = STR.bandWord[bandOf(pos, co.zones.length)];
-      tdZ.append(lad, el("div", "rank", t("rank", { band: bw, pos: STR.ordinal[pos], count: co.zones.length })));
+      detail.push(el("p", "", t("rank", { band: bw, pos: STR.ordinal[pos], count: co.zones.length })));
     } else {
       tdZ.append(el("div", "zone unknown", t("notListed")));
       // Randi, 23 Nov: if 5 or more companies that list this place mostly
       // agree, that's a good bet for one that doesn't. Shown with its count.
       const lk = likelyBand(place);
-      if (lk) tdZ.append(el("div", "rank", t("likely", { band: STR.bandLower[lk.band], k: lk.k, n: lk.n })));
+      if (lk) detail.push(el("p", "", t("likely", { band: STR.bandLower[lk.band], k: lk.k, n: lk.n })));
     }
     tr.append(tdZ);
+
+    const tdW = el("td", "why");
+    tdW.append(el("div", "", z.why));
+    // Randi, 23 Nov: it matters whether the zone follows where you live or
+    // the office you'd commute to. Only the company's own wording is shown,
+    // in the details row.
+    tdW.append(el("div", "basis", co.one_range ? (co.basis_quote ? t("oneRangeBasis") : t("oneRangeNoLoc")) : t("basisLabel") + STR.basis[co.basis]));
+    tr.append(tdW);
+    if (co.basis_quote) detail.push(el("p", "", "\u201c" + co.basis_quote.replace(/\.$/, "") + "\u201d"));
+    if (co.notes) detail.push(el("p", "note", co.notes));
+
+    const tdS = el("td", "src");
+    const a = el("a", "", hostOf(co));
+    a.href = co.source; a.target = "_blank"; a.rel = "noopener";
+    tdS.append(a, el("span", "date", t("checked", { date: co.checked })));
+    tr.append(tdS);
+    detail.push(el("p", "note", t("published", { when: co.published })));
 
     // Randi, 23 Nov: "was this wrong" so people can tell us the zone they
     // were actually given. First version is a pre-filled email; reports are
@@ -340,31 +391,57 @@ function render(place, isExample) {
       const differs = Object.keys(rp.z).some(zi => co.zones[+zi] !== z.zone);
       const box = el("div", "reported");
       box.append(el("strong", "", t("reportedLabel")), parts.join(", ") + t("reportedSpan", { span }) + (differs ? t("reportedDiffers") : ""));
-      tdZ.append(box);
+      detail.push(box);
     }
     const wrong = el("a", "wrong", t("wrong"));
     wrong.href = "mailto:" + t("contactEmail") + "?subject=" + encodeURIComponent(t("wrongSubject", { company: co.name, place: place.label }))
       + "&body=" + encodeURIComponent(t("wrongBody", { company: co.name, place: place.label,
         zone: z.zone ? (z.label || z.zone) : t("notListed"), url: location.origin + location.pathname + "#" + (place.hashId || place.id) }));
-    tdZ.append(wrong);
-    const tdW = el("td", "why");
-    tdW.append(el("div", "", z.why));
-    // Randi, 23 Nov: it matters whether the zone follows where you live or
-    // the office you'd commute to. Only the company's own wording is shown.
-    const bs = el("div", "basis");
-    bs.append(el("strong", "", co.one_range ? (co.basis_quote ? t("oneRangeBasis") : t("oneRangeNoLoc")) : t("basisLabel") + STR.basis[co.basis]));
-    if (co.basis_quote) bs.append(" \u201c" + co.basis_quote.replace(/\.$/, "") + "\u201d");
-    tdW.append(bs);
-    if (co.notes) tdW.append(el("div", "note", co.notes));
-    tr.append(tdW);
-
-    const tdS = el("td", "src");
-    const a = el("a", "", new URL(co.source).hostname.replace(/^www\./, ""));
-    a.href = co.source; a.target = "_blank"; a.rel = "noopener";
-    tdS.append(a, el("span", "date", t("published", { when: co.published })), el("span", "date", t("checked", { date: co.checked })));
-    tr.append(tdS);
-    rows.append(tr);
+    detail.push(wrong);
+    const tdM = el("td");
+    tdM.colSpan = 4;
+    tdM.append(...detail);
+    more.append(tdM);
+    rows.append(tr, more);
   }
+}
+
+// Zone table sorting and filters (3 Dec, Randi: "sort/filter the table of
+// 'your zone at each company'"). The first version had headings that sorted
+// and Published and Checked as their own columns; she preferred the dates
+// under Source as before and one compact bar: Sort by (company name, your
+// zone, source site, newest published, newest checked) and Kind. It starts
+// on company name A to Z (until then the table was in the order companies
+// were added). Your zone sorts top of the scale first: one-range, city and
+// single-zone companies after the scales, Not listed last. "No date shown"
+// sorts last by published date.
+const hostOf = co => new URL(co.source).hostname.replace(/^www\./, "");
+const kindOf = co => co.one_range ? 3 : co.city_zones ? 2 : 1;
+function zoneRank(co, z) {
+  if (!z.zone) return 3;
+  if (co.one_range || co.city_zones || co.zones.length === 1) return 2;
+  return co.zones.indexOf(z.zone) / (co.zones.length - 1);
+}
+const byName = (a, b) => a.co.name.localeCompare(b.co.name, undefined, { sensitivity: "base" });
+const TABLE_SORTS = [
+  byName,
+  (a, b) => a.rank - b.rank,
+  (a, b) => hostOf(a.co).localeCompare(hostOf(b.co)),
+  (a, b) => (b.co.pub_sort || "").localeCompare(a.co.pub_sort || ""),
+  (a, b) => b.co.checked.localeCompare(a.co.checked),
+];
+function tableItems(place) {
+  const sortBy = +document.getElementById("table-sort").value || 0;
+  const kind = +document.getElementById("table-kind").value || 0;
+  const all = (selectedCompany ? [selectedCompany] : DATA.companies.list).map(co => {
+    const z = zoneFor(co, place);
+    return { co, z, rank: zoneRank(co, z) };
+  });
+  const shown = selectedCompany ? all : all.filter(i => !kind || kindOf(i.co) === kind);
+  shown.sort((a, b) => TABLE_SORTS[sortBy](a, b) || byName(a, b));
+  document.getElementById("table-filters").hidden = !!selectedCompany;
+  document.getElementById("table-count").textContent = t("tableCount", { n: shown.length, total: all.length });
+  return shown;
 }
 
 // Static text
@@ -380,6 +457,12 @@ for (const [id, key] of [["title","title"],["place-label","placeLabel"],["compan
   document.getElementById(id).textContent = t(key);
 }
 setTip("intro-tip", t("lede"));
+for (const [id, key] of [["table-sort", "tableSort"], ["table-kind", "tableKind"]]) {
+  document.getElementById(id + "-label").textContent = t(key);
+  const sel = document.getElementById(id);
+  STR[key + "Opts"].forEach((s, i) => sel.append(new Option(s, i)));
+  sel.addEventListener("change", () => { if (shownPlace) renderTable(shownPlace, shownExample); });
+}
 setTip("fact-housing-tip", t("housingWhat"));
 setTip("fact-band-tip", t("bandWhat"));
 {
@@ -638,7 +721,7 @@ function payAmountOf(s) {
   const v = parseFloat(m[1]) * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1);
   return hr && v >= 1000 ? null : v;
 }
-fetch("pay.json?v=db33153311").then(r => r.ok ? r.json() : null).then(p => {
+fetch("pay.json?v=ee811d0e27").then(r => r.ok ? r.json() : null).then(p => {
   if (!p) return;
   PAY = p;
   payEls.role.append(new Option(t("payAny"), ""), ...p.families.map((f, i) => new Option(f, String(i))));
@@ -739,7 +822,9 @@ function renderPay() {
     : all
     ? (selectedCompany ? t("payHeadingAllCo", { company: selectedCompany.name }) : t("payHeadingAll"))
     : selectedCompany ? t("payHeadingCo", { company: selectedCompany.name, place: shownPlace.label }) : t("payHeading", { place: shownPlace.label });
-  document.getElementById("pay-intro").textContent = t(all || ca ? "payIntroAll" : "payIntro", { date: PAY.snapshot });
+  document.getElementById("pay-intro").textContent = PAY.oldest && PAY.oldest !== PAY.snapshot
+    ? t("payIntroSpan", { from: PAY.oldest, to: PAY.snapshot })
+    : t(all || ca ? "payIntroAll" : "payIntro", { date: PAY.snapshot });
   const amtRaw = payEls.amt.value.trim(), amt = amtRaw ? payAmountOf(amtRaw) : null;
   if (amt !== null && payEls.covers.value === "") { payEls.covers.value = "0"; payCoversAuto = true; }
   if (!amtRaw && payCoversAuto) { payEls.covers.value = ""; payCoversAuto = false; }
@@ -847,14 +932,15 @@ function renderPay() {
     const cv = PAY.coverage[String(coIdx)];
     covAll.hidden = true;
     covP.hidden = !cv;
-    covP.textContent = cv ? t("payCoverageCo", { company: selectedCompany.name, shown: cv[2], read: cv[0], ranged: cv[1] }) + " " + t("payCoverageNote") : "";
+    covP.textContent = cv ? t("payCoverageCo", { company: selectedCompany.name, date: cv[3] || PAY.snapshot, shown: cv[2], read: cv[0], ranged: cv[1] }) + " " + t("payCoverageNote") : "";
   } else {
     covP.hidden = true;
     document.getElementById("pay-coverage-note").textContent = t("payCoverageNote");
     covAll.hidden = false;
     document.getElementById("pay-coverage-summary").textContent = t("payCoverageSummary");
     const ul = document.getElementById("pay-coverage-list"); ul.replaceChildren();
-    for (const [k, cv] of Object.entries(PAY.coverage)) ul.append(el("li", "", t("payCoverageLine", { company: DATA.companies.list[+k].name, shown: cv[2], read: cv[0], ranged: cv[1] })));
+    for (const [k, cv] of Object.entries(PAY.coverage)) ul.append(el("li", "", t(cv[3] && cv[3] !== PAY.snapshot ? "payCoverageLineDated" : "payCoverageLine",
+      { company: DATA.companies.list[+k].name, date: cv[3], shown: cv[2], read: cv[0], ranged: cv[1] })));
   }
   const more = document.getElementById("pay-more");
   more.hidden = hits.length <= payShown; more.textContent = t("payMore");

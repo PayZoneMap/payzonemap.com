@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="styles.css?v=b69e05de54">
+<link rel="stylesheet" href="styles.css?v=e314039721">
 
 </head>
 <body>
@@ -103,6 +103,13 @@
 
   <section aria-labelledby="table-heading" class="table-section">
     <h2 id="table-heading"></h2>
+    <!-- 3 Dec: one bar to sort and filter the table, hidden while one company
+         is picked (the table is then one row). -->
+    <div class="tablebar" id="table-filters">
+      <span><label for="table-sort" id="table-sort-label"></label><select id="table-sort"></select></span>
+      <span><label for="table-kind" id="table-kind-label"></label><select id="table-kind"></select></span>
+      <span class="count" id="table-count" aria-live="polite"></span>
+    </div>
     <div class="tablewrap">
       <table>
         <thead><tr><th id="th-co"></th><th id="th-zone"></th><th id="th-why"></th><th id="th-src"></th></tr></thead>
@@ -176,7 +183,7 @@
 <!-- 2 Dec: topojson-client 3.1.0 (ISC licence), served from this site as is,
      not from a CDN, so only files from this repo run on the page. -->
 <script src="topojson-client.min.js?v=25cd02ae48"></script>
-<script src="app.js?v=fdb7256fa3"></script>
+<script src="app.js?v=047d6c71a0"></script>
 <!-- 24 Nov: visit counts, to see which LinkedIn posts send people here
      (utm_campaign, see MyMetrics README "Tagged links"). count.js is GoatCounter's
      own script, kept here so the page runs a pinned copy; it counts once on load,
