@@ -95,6 +95,8 @@ const STR = {
   moreYours: "your zone",
   moreRoles: "Postings with a pay range in your zone",
   moreRolesNone: "No postings with a pay range in your zone (read {date}).",
+  // 8 Dec: a company whose job board stopped allowing automated reads (Workday).
+  moreRolesBlocked: "Postings not shown: their job board stopped allowing automated reads. Last read {date}.",
   moreRolesAll: "See all {n} in posted pay ranges",
   wrong: "Was this wrong?",
   reportedLabel: "Reported by people: ",
@@ -204,6 +206,8 @@ const STR = {
   payCoverageSummary: "How complete this is, by company",
   payCoverageLine: "{company}: {shown} of {read} current US postings shown ({ranged} list a range)",
   payCoverageLineDated: "{company}, read {date}: {shown} of {read} current US postings shown ({ranged} list a range)",
+  payBlockedCo: "{company}'s job board stopped allowing automated reads, so their postings aren't shown. Last read {date}.",
+  payBlockedLine: "{company}: not shown, their job board stopped allowing automated reads (last read {date})",
   // 500 since 26 Nov (was 150). Boards that come as one list are read whole.
   payCoverageNote: "Postings without a range we can match to a zone aren't shown. We read up to 500 postings per company each week, or the whole board where it comes as one list.",
   payWrongSubject: "Pay range report: {company}, {title}",
@@ -464,8 +468,9 @@ function fillMore(co, place, z, zBox, rBox) {
     byPost.get(r[1]).push(r);
   }
   const posts = [...byPost.keys()].sort((a, b) => (PAY.postings[b][4] || "").localeCompare(PAY.postings[a][4] || "") || a - b);
-  const cv = PAY.coverage[String(ci)];
+  const cv = PAY.coverage[String(ci)], gone = (PAY.blocked || {})[String(ci)];
   if (!posts.length) {
+    if (gone) { rBox.append(el("p", "note", t("moreRolesBlocked", { date: gone }))); rBox.hidden = false; return true; }
     if (!cv) return true;
     rBox.append(el("p", "note", t("moreRolesNone", { date: cv[3] || PAY.snapshot })));
   } else {
@@ -807,7 +812,7 @@ function payAmountOf(s) {
   const v = parseFloat(m[1]) * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1);
   return hr && v >= 1000 ? null : v;
 }
-fetch("pay.json?v=ee811d0e27").then(r => r.ok ? r.json() : null).then(p => {
+fetch("pay.json?v=c35f980feb").then(r => r.ok ? r.json() : null).then(p => {
   if (!p) return;
   PAY = p;
   payEls.role.append(new Option(t("payAny"), ""), ...p.families.map((f, i) => new Option(f, String(i))));
@@ -961,7 +966,10 @@ function renderPay() {
     hits.sort((a, b) => top.get(b[1]) - top.get(a[1]) || a[1] - b[1] || a[2] - b[2]);
   } else hits.sort((a, b) => b[4] - a[4]);
   const posts = new Set(hits.map(r => r[1])), cos = new Set(hits.map(r => r[0]));
-  let countText = !hits.length ? t("payNone") : amt !== null
+  // 8 Dec: a company whose board blocks reads gets the reason in place of
+  // "No current postings match", which would send someone to change filters.
+  const gone = !ca && coIdx >= 0 && (PAY.blocked || {})[String(coIdx)];
+  let countText = !hits.length ? (gone ? t("payBlockedCo", { company: selectedCompany.name, date: gone }) : t("payNone")) : amt !== null
     ? t("payCountAmt", { p: nOf("posting", posts.size), c: nOf("company", cos.size), amt: hourly(amt) ? t("payHourly", { range: ca ? t("payCad", { range: cents(amt) }) : cents(amt) }) : ca ? t("payCad", { range: money(amt) }) : money(amt), covers: PAY.covers[+cov].toLowerCase() })
     : t("payCount", { p: nOf("posting", posts.size), c: nOf("company", cos.size) });
   // 1 Dec ("all the added bits are a bit much and overloaded"): the lines between
@@ -1025,8 +1033,14 @@ function renderPay() {
     covAll.hidden = false;
     document.getElementById("pay-coverage-summary").textContent = t("payCoverageSummary");
     const ul = document.getElementById("pay-coverage-list"); ul.replaceChildren();
-    for (const [k, cv] of Object.entries(PAY.coverage)) ul.append(el("li", "", t(cv[3] && cv[3] !== PAY.snapshot ? "payCoverageLineDated" : "payCoverageLine",
-      { company: DATA.companies.list[+k].name, date: cv[3], shown: cv[2], read: cv[0], ranged: cv[1] })));
+    // Companies not shown because their board blocks reads (8 Dec) sit in the
+    // same list, in the same company order.
+    const keys = [...new Set([...Object.keys(PAY.coverage), ...Object.keys(PAY.blocked || {})])].sort((a, b) => a - b);
+    for (const k of keys) {
+      const cv = PAY.coverage[k], name = DATA.companies.list[+k].name;
+      ul.append(el("li", "", cv ? t(cv[3] && cv[3] !== PAY.snapshot ? "payCoverageLineDated" : "payCoverageLine",
+        { company: name, date: cv[3], shown: cv[2], read: cv[0], ranged: cv[1] }) : t("payBlockedLine", { company: name, date: PAY.blocked[k] })));
+    }
   }
   const more = document.getElementById("pay-more");
   more.hidden = hits.length <= payShown; more.textContent = t("payMore");
