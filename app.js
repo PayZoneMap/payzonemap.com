@@ -1,6 +1,6 @@
 // Loaded from data.json, built by the private App repo. Nothing here decides
 // a zone; see zoneFor below.
-fetch("data.json?v=9df49b94dd").then(r => r.json()).then(main).catch(() => {
+fetch("data.json?v=d1ac68ebe4").then(r => r.json()).then(main).catch(() => {
   const lede = document.getElementById("lede");
   lede.textContent = "The zone data didn't load. Refresh the page to try again."; lede.hidden = false;
 });
@@ -97,6 +97,8 @@ const STR = {
   moreRolesNone: "No postings with a pay range in your zone (read {date}).",
   // 8 Dec: a company whose job board stopped allowing automated reads (Workday).
   moreRolesBlocked: "Postings not shown: their job board stopped allowing automated reads. Last read {date}.",
+  moreRolesBlockedLast: "Their job board stopped allowing automated reads; these are from their last read, {date}.",
+  moreRolesBlockedNone: "Their job board stopped allowing automated reads; none of the ranges from their last read, {date}, are for this zone.",
   moreRolesAll: "See all {n} in posted pay ranges",
   wrong: "Was this wrong?",
   reportedLabel: "Reported by people: ",
@@ -148,6 +150,7 @@ const STR = {
   payAmtPh: "150k, or 25 an hour",
   payAmtBad: "Enter a number, like 150k or 25.",
   payCountAmt: "{p} at {c} include {amt} ({covers}).",
+  payCountAmtLast: "{p} at {c} include {amt} ({covers}), plus {n} last seen.",
   payN: { posting: ["{n} posting", "{n} postings"], company: ["{n} company", "{n} companies"], range: ["{n} range", "{n} ranges"] },
   payByRole: "By role type: {list}.",
   payWhere: "Location",
@@ -157,6 +160,7 @@ const STR = {
   // 3 Dec: each company's newest read is used (Workday is read on another day,
   // and a company that comes back empty keeps its last read for two weeks).
   payIntroSpan: "Ranges from each company's own postings, read between {from} and {to}.",
+  payIntroLast: "Postings marked Last seen have closed; each shows the day it was last read.",
   payRole: "Role type",
   payLevel: "Level",
   payCovers: "What the range covers",
@@ -193,6 +197,8 @@ const STR = {
   payDistNone: "{n} whose town we couldn't read left out.",
   payNoLevel: "Level not stated",
   payCount: "{p} at {c}.",
+  payCountLast: "{p} at {c}, plus {n} last seen.",
+  payCountOnlyLast: "No current postings match; {n} last seen.",
   payNone: "No current postings match. Try another role, level or title.",
   payMore: "Show more",
   pthJob: "Job",
@@ -208,6 +214,9 @@ const STR = {
   payCoverageLineDated: "{company}, read {date}: {shown} of {read} current US postings shown ({ranged} list a range)",
   payBlockedCo: "{company}'s job board stopped allowing automated reads, so their postings aren't shown. Last read {date}.",
   payBlockedLine: "{company}: not shown, their job board stopped allowing automated reads (last read {date})",
+  payBlockedLast: "{company}'s job board stopped allowing automated reads, so these are the ranges from its last read, {date}.",
+  payBlockedLastNone: "{company}'s job board stopped allowing automated reads, and none of the ranges from its last read, {date}, match. Try another role, level or title.",
+  payBlockedLineLast: "{company}: their job board stopped allowing automated reads; ranges shown from their last read, {date}",
   // 500 since 26 Nov (was 150). Boards that come as one list are read whole.
   payCoverageNote: "Postings without a range we can match to a zone aren't shown. We read up to 500 postings per company each week, or the whole board where it comes as one list.",
   payWrongSubject: "Pay range report: {company}, {title}",
@@ -223,6 +232,7 @@ const STR = {
   payAlso: "Also offered: {what}",
   payAlsoWords: { equity: "equity", bonus: "bonus" },
   payPosted: "Posted {date}",
+  payLastSeen: "Last seen {date}",
   levelNames: { IC1: "IC1 entry", IC2: "IC2 mid", IC3: "IC3 senior", IC4: "IC4 staff", IC5: "IC5 senior staff", IC6: "IC6 principal", IC7: "IC7 distinguished", M1: "M1 manager", M2: "M2 senior manager", M3: "M3 director", M4: "M4 senior director", M5: "M5 VP", M6: "M6 SVP", M7: "M7 C-level" },
   aboutHeading: "Where this comes from",
   termsLink: "Terms, privacy and credits",
@@ -467,10 +477,15 @@ function fillMore(co, place, z, zBox, rBox) {
     if (!byPost.has(r[1])) byPost.set(r[1], []);
     byPost.get(r[1]).push(r);
   }
-  const posts = [...byPost.keys()].sort((a, b) => (PAY.postings[b][4] || "").localeCompare(PAY.postings[a][4] || "") || a - b);
+  // 14 Dec: last-seen postings after the current ones.
+  const posts = [...byPost.keys()].sort((a, b) => (PAY.postings[a][9] ? 1 : 0) - (PAY.postings[b][9] ? 1 : 0)
+    || (PAY.postings[b][4] || "").localeCompare(PAY.postings[a][4] || "") || a - b);
   const cv = PAY.coverage[String(ci)], gone = (PAY.blocked || {})[String(ci)];
   if (!posts.length) {
-    if (gone) { rBox.append(el("p", "note", t("moreRolesBlocked", { date: gone }))); rBox.hidden = false; return true; }
+    if (gone) {
+      const hasLast = (payByCo.get(ci) || []).some(r => PAY.postings[r[1]][9]);
+      rBox.append(el("p", "note", t(hasLast ? "moreRolesBlockedNone" : "moreRolesBlocked", { date: gone }))); rBox.hidden = false; return true;
+    }
     if (!cv) return true;
     rBox.append(el("p", "note", t("moreRolesNone", { date: cv[3] || PAY.snapshot })));
   } else {
@@ -479,9 +494,10 @@ function fillMore(co, place, z, zBox, rBox) {
       const post = PAY.postings[pi], li = el("li"), a = el(post[3] ? "a" : "span", "", post[0]);
       if (post[3]) { a.href = post[3]; a.target = "_blank"; a.rel = "noopener"; }
       const ranges = byPost.get(pi).map(r => payAmount(r[3], r[4]) + " " + PAY.covers[r[5]].toLowerCase()).join("; ");
-      li.append(a, " \u00b7 " + ranges + (post[4] ? " \u00b7 " + t("payPosted", { date: post[4] }) : ""));
+      li.append(a, " \u00b7 " + ranges + (post[9] ? " \u00b7 " + t("payLastSeen", { date: post[9] }) : post[4] ? " \u00b7 " + t("payPosted", { date: post[4] }) : ""));
       ul.append(li);
     }
+    if (gone) rBox.append(el("p", "note", t("moreRolesBlockedLast", { date: gone })));
     rBox.append(el("p", "more-head", t("moreRoles")), ul);
     if (posts.length > MORE_ROLES) {
       const b = el("button", "linkbtn", t("moreRolesAll", { n: posts.length })); b.type = "button";
@@ -812,7 +828,7 @@ function payAmountOf(s) {
   const v = parseFloat(m[1]) * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1);
   return hr && v >= 1000 ? null : v;
 }
-fetch("pay.json?v=18ac3c44fe").then(r => r.ok ? r.json() : null).then(p => {
+fetch("pay.json?v=af9457cc2f").then(r => r.ok ? r.json() : null).then(p => {
   if (!p) return;
   PAY = p;
   payEls.role.append(new Option(t("payAny"), ""), ...p.families.map((f, i) => new Option(f, String(i))));
@@ -916,6 +932,8 @@ function renderPay() {
   document.getElementById("pay-intro").textContent = PAY.oldest && PAY.oldest !== PAY.snapshot
     ? t("payIntroSpan", { from: PAY.oldest, to: PAY.snapshot })
     : t(all || ca ? "payIntroAll" : "payIntro", { date: PAY.snapshot });
+  // 14 Dec: the dates above are current reads; last-seen rows carry older dates.
+  if (PAY.lastSeen) document.getElementById("pay-intro").textContent += " " + t("payIntroLast");
   const amtRaw = payEls.amt.value.trim(), amt = amtRaw ? payAmountOf(amtRaw) : null;
   if (amt !== null && payEls.covers.value === "") { payEls.covers.value = "0"; payCoversAuto = true; }
   if (!amtRaw && payCoversAuto) { payEls.covers.value = ""; payCoversAuto = false; }
@@ -960,25 +978,38 @@ function renderPay() {
     return true;
   });
   // Every zone: keep each posting's zones together, highest-paid posting first.
+  // 14 Dec: last-seen rows (closed postings, PAY.postings[pi][9] is the day) come
+  // after the current ones, each group in the order it had before.
+  const lastOf = r => PAY.postings[r[1]][9] ? 1 : 0;
   if (all && !ca) {
     const top = new Map();
     for (const r of hits) top.set(r[1], Math.max(top.get(r[1]) || 0, r[4]));
-    hits.sort((a, b) => top.get(b[1]) - top.get(a[1]) || a[1] - b[1] || a[2] - b[2]);
-  } else hits.sort((a, b) => b[4] - a[4]);
-  const posts = new Set(hits.map(r => r[1])), cos = new Set(hits.map(r => r[0]));
+    hits.sort((a, b) => lastOf(a) - lastOf(b) || top.get(b[1]) - top.get(a[1]) || a[1] - b[1] || a[2] - b[2]);
+  } else hits.sort((a, b) => lastOf(a) - lastOf(b) || b[4] - a[4]);
+  // The counts stay about current postings; last-seen ones are counted on their own.
+  const cur = hits.filter(r => !lastOf(r)), lastPosts = new Set(hits.filter(lastOf).map(r => r[1]));
+  const posts = new Set(cur.map(r => r[1])), cos = new Set(cur.map(r => r[0]));
+  const nLast = nOf("posting", lastPosts.size);
   // 8 Dec: a company whose board blocks reads gets the reason in place of
   // "No current postings match", which would send someone to change filters.
   const gone = !ca && coIdx >= 0 && (PAY.blocked || {})[String(coIdx)];
-  let countText = !hits.length ? (gone ? t("payBlockedCo", { company: selectedCompany.name, date: gone }) : t("payNone")) : amt !== null
-    ? t("payCountAmt", { p: nOf("posting", posts.size), c: nOf("company", cos.size), amt: hourly(amt) ? t("payHourly", { range: ca ? t("payCad", { range: cents(amt) }) : cents(amt) }) : ca ? t("payCad", { range: money(amt) }) : money(amt), covers: PAY.covers[+cov].toLowerCase() })
-    : t("payCount", { p: nOf("posting", posts.size), c: nOf("company", cos.size) });
+  const amtText = amt === null ? "" : hourly(amt) ? t("payHourly", { range: ca ? t("payCad", { range: cents(amt) }) : cents(amt) }) : ca ? t("payCad", { range: money(amt) }) : money(amt);
+  // 14 Dec: a blocked company with last-seen rows that the filters hide isn't "not shown".
+  const goneHasLast = gone && (ca ? PAY.ca.rows : PAY.rows).some(r => r[0] === coIdx && PAY.postings[r[1]][9]);
+  let countText = !hits.length ? (gone ? t(goneHasLast ? "payBlockedLastNone" : "payBlockedCo", { company: selectedCompany.name, date: gone }) : t("payNone"))
+    : !posts.size ? t("payCountOnlyLast", { n: nLast })
+    : amt !== null
+    ? t(lastPosts.size ? "payCountAmtLast" : "payCountAmt", { p: nOf("posting", posts.size), c: nOf("company", cos.size), amt: amtText, covers: PAY.covers[+cov].toLowerCase(), n: nLast })
+    : t(lastPosts.size ? "payCountLast" : "payCount", { p: nOf("posting", posts.size), c: nOf("company", cos.size), n: nLast });
+  // 14 Dec: a blocked company's ranges are now its last read, shown as last seen.
+  if (gone && lastPosts.size) countText = t("payBlockedLast", { company: selectedCompany.name, date: gone }) + " " + countText;
   // 1 Dec ("all the added bits are a bit much and overloaded"): the lines between
   // the filters and the table were cut to one count. Gone: the range count beside
   // the posting count, the "Showing base pay ranges only" note (the covers box and
   // the count both say it), "Levels are our match" (each row says what it matched),
   // and the coverage note, which now opens with the by-company list. The role-type
   // split only shows when no role type is chosen.
-  if (amt !== null && hits.length && role === "") {
+  if (amt !== null && posts.size && role === "") {
     const fam = new Map();
     for (const pi of posts) { const f = PAY.families[PAY.postings[pi][1]]; fam.set(f, (fam.get(f) || 0) + 1); }
     countText += " " + t("payByRole", { list: [...fam].sort((a, b) => b[1] - a[1]).map(([f, n]) => f + " " + n).join(", ") });
@@ -1000,7 +1031,7 @@ function renderPay() {
     // A posting whose link the build dropped (not a web link, 2 Dec) shows its title unlinked.
     const tdJ = el("td"); const a = el(post[3] ? "a" : "span", "", post[0]);
     if (post[3]) { a.href = post[3]; a.target = "_blank"; a.rel = "noopener"; }
-    tdJ.append(el("div", "co", co.name), a, el("div", "sub", PAY.families[post[1]] + (post[4] ? " \u00b7 " + t("payPosted", { date: post[4] }) : "")
+    tdJ.append(el("div", "co", co.name), a, el("div", "sub", PAY.families[post[1]] + (post[9] ? " \u00b7 " + t("payLastSeen", { date: post[9] }) : post[4] ? " \u00b7 " + t("payPosted", { date: post[4] }) : "")
       + (post[7] ? " \u00b7 " + STR.payWorkNames[post[7]] : "")));
     const lv = lvlR || post[2];
     const tdL = el("td"); tdL.append(el("div", "", lv ? (STR.levelNames[lv] || lv) : t("payNoLevel")));
@@ -1036,10 +1067,11 @@ function renderPay() {
     // Companies not shown because their board blocks reads (8 Dec) sit in the
     // same list, in the same company order.
     const keys = [...new Set([...Object.keys(PAY.coverage), ...Object.keys(PAY.blocked || {})])].sort((a, b) => a - b);
+    const lastCos = new Set(PAY.rows.filter(r => PAY.postings[r[1]][9]).map(r => r[0]));
     for (const k of keys) {
       const cv = PAY.coverage[k], name = DATA.companies.list[+k].name;
       ul.append(el("li", "", cv ? t(cv[3] && cv[3] !== PAY.snapshot ? "payCoverageLineDated" : "payCoverageLine",
-        { company: name, date: cv[3], shown: cv[2], read: cv[0], ranged: cv[1] }) : t("payBlockedLine", { company: name, date: PAY.blocked[k] })));
+        { company: name, date: cv[3], shown: cv[2], read: cv[0], ranged: cv[1] }) : t(lastCos.has(+k) ? "payBlockedLineLast" : "payBlockedLine", { company: name, date: PAY.blocked[k] })));
     }
   }
   const more = document.getElementById("pay-more");
