@@ -90,7 +90,11 @@ const STR = {
   tableSortOpts: ["Company name", "Your zone", "Source site", "Newest published", "Newest checked"],
   tableKind: "Kind",
   tableKindOpts: ["All companies", "Zones by place", "A range per city", "One US range"],
-  tableCount: "{n} of {total} companies",
+  tableCount: "{n} of {total} companies shown",
+  tableShowAll: "Show all {n} companies",
+  tableFoldNot: "{n} companies with zones don't list {place}.",
+  tableFoldOne: "{n} companies post one range for the whole US.",
+  tableShowThem: "Show them",
   rank: "{band} of their scale: {pos} of {count} zones",
   // 4 Dec: the details row's zone list and postings.
   moreZones: "Their zones",
@@ -353,7 +357,8 @@ function render(place, isExample) {
   // also the company's zone list and its postings in the place's zone
   // (fillMore, below).
   let n = 0;
-  for (const { co, z } of tableItems(place)) {
+  const T = tableItems(place);
+  for (const { co, z } of T.rows) {
     const tr = document.createElement("tr");
     const more = el("tr", "more"), moreId = "more-" + n++;
     more.id = moreId; more.hidden = true;
@@ -444,6 +449,25 @@ function render(place, isExample) {
     more.append(tdM);
     rows.append(tr, more);
   }
+  // 16 Dec: what's past the first 25, and the folded groups, each a line with its
+  // button on the right. A button's click redraws the table and puts focus on the
+  // first row it brought in, since the button itself is gone.
+  const line = (text, label, onClick, firstNew) => {
+    const tr = el("tr", "fold"), td = el("td"); td.colSpan = 4;
+    const b = el("button", "linkbtn", label); b.type = "button";
+    b.addEventListener("click", () => {
+      onClick(); renderTable(place, shownKind);
+      const btns = document.querySelectorAll("#rows .co-btn");
+      (btns[firstNew] || btns[0] || document.getElementById("table-heading")).focus();
+    });
+    const pA = el("p", "actions"); pA.append(b);
+    if (text) td.append(el("p", "", text));
+    td.append(pA); tr.append(td); rows.append(tr);
+  };
+  if (T.more) line("", t("tableShowAll", { n: T.total }), () => { tableAll[T.kind] = true; }, n);
+  // The not-listed rows join after every zone answer, so all of them show.
+  if (T.notListed) line(t("tableFoldNot", { n: T.notListed, place: place.label }), t("tableShowThem"), () => { tableNotListed = true; tableAll[T.kind] = true; }, T.answers);
+  if (T.oneRange) line(t("tableFoldOne", { n: T.oneRange }), t("tableShowThem"), () => { document.getElementById("table-kind").value = "3"; }, 0);
 }
 
 // Details row, filled when it first opens (4 Dec, Randi: click the company
@@ -551,9 +575,9 @@ function fillMore(co, place, z, zBox, rBox) {
 // 'your zone at each company'"). The first version had headings that sorted
 // and Published and Checked as their own columns; she preferred the dates
 // under Source as before and one compact bar: Sort by (company name, your
-// zone, source site, newest published, newest checked) and Kind. It starts
+// zone, source site, newest published, newest checked) and Kind. It started
 // on company name A to Z (until then the table was in the order companies
-// were added). Your zone sorts top of the scale first: one-range, city and
+// were added); since 16 Dec it opens on Your zone (see tableItems). Your zone sorts top of the scale first: one-range, city and
 // single-zone companies after the scales, Not listed last. "No date shown"
 // sorts last by published date.
 const hostOf = co => new URL(co.source).hostname.replace(/^www\./, "");
@@ -571,7 +595,17 @@ const TABLE_SORTS = [
   (a, b) => (b.co.pub_sort || "").localeCompare(a.co.pub_sort || ""),
   (a, b) => b.co.checked.localeCompare(a.co.checked),
 ];
+// 16 Dec (zone table first, design 2026-12-16-zone-table-cap-design.md): the table
+// listed all 828 companies above the map, 721 of them saying "One US range". Rows are
+// now the companies that give this place a zone, 25 at first, then "Show all"; zone
+// companies that don't list it and one-range companies fold into a line each. Kind =
+// One US range lists those as the rows. Both open states reset on a new place.
+const TABLE_FIRST = 25;
+// tableAll is per Kind (review, 16 Dec): showing all one-range companies doesn't
+// undo "Show all" for the zone answers, or the other way round.
+let tableAll = {}, tableNotListed = false, tablePlace = null;
 function tableItems(place) {
+  if (place !== tablePlace) { tablePlace = place; tableAll = {}; tableNotListed = false; }
   const sortBy = +document.getElementById("table-sort").value || 0;
   const kind = +document.getElementById("table-kind").value || 0;
   const all = (selectedCompany ? [selectedCompany] : DATA.companies.list).map(co => {
@@ -581,8 +615,19 @@ function tableItems(place) {
   const shown = selectedCompany ? all : all.filter(i => !kind || kindOf(i.co) === kind);
   shown.sort((a, b) => TABLE_SORTS[sortBy](a, b) || byName(a, b));
   document.getElementById("table-filters").hidden = !!selectedCompany;
-  document.getElementById("table-count").textContent = t("tableCount", { n: shown.length, total: all.length });
-  return shown;
+  // The count says how many rows are drawn (16 Dec review), so Show all changes it too.
+  const counted = rows => { document.getElementById("table-count").textContent = t("tableCount", { n: rows.length, total: all.length }); return rows; };
+  if (selectedCompany) return { rows: counted(shown), more: 0, total: shown.length, answers: shown.length, notListed: 0, oneRange: 0, kind };
+  const one = shown.filter(i => i.co.one_range);
+  const answers = kind === 3 ? one : shown.filter(i => !i.co.one_range && i.z.zone);
+  const notListed = kind === 3 ? [] : shown.filter(i => !i.co.one_range && !i.z.zone);
+  const lead = tableNotListed ? answers.concat(notListed) : answers;
+  return {
+    rows: counted(tableAll[kind] ? lead : lead.slice(0, TABLE_FIRST)), kind,
+    more: tableAll[kind] || lead.length <= TABLE_FIRST ? 0 : lead.length - TABLE_FIRST, total: lead.length, answers: answers.length,
+    notListed: tableNotListed ? 0 : notListed.length,
+    oneRange: kind === 3 ? 0 : one.length,
+  };
 }
 
 // Static text
@@ -602,6 +647,8 @@ for (const [id, key] of [["table-sort", "tableSort"], ["table-kind", "tableKind"
   document.getElementById(id + "-label").textContent = t(key);
   const sel = document.getElementById(id);
   STR[key + "Opts"].forEach((s, i) => sel.append(new Option(s, i)));
+  // 16 Dec: the table opens sorted by your zone (top of each scale first).
+  if (id === "table-sort") sel.value = "1";
   sel.addEventListener("change", () => { if (shownPlace) renderTable(shownPlace, shownKind); });
 }
 setTip("fact-housing-tip", t("housingWhat"));

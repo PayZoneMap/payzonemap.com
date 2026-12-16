@@ -120,6 +120,11 @@ td.co { font-weight: 600; }
 .note { font-size: 0.85rem; color: var(--muted); margin-top: 0.3rem; }
 /* 15 Dec (UX review): action buttons sit on the right edge (the shared actions-on-the-right rule). */
 .actions { text-align: right; margin: 0.4rem 0; }
+/* 16 Dec: the zone table's Show all and folded lines (one sentence, a button on the right). */
+.fold td p { margin: 0.2rem 0; }
+/* The table scrolls sideways on phones (min-width 40rem), so a button at the far right of
+   a full-width cell sat off screen (16 Dec review). These lines stay in the visible part. */
+#rows .actions, .fold td p { position: sticky; left: 0; max-width: calc(100vw - 4.5rem); } /* page margin, table padding and cell padding */
 /* 3 Dec: the company name opens a details row under it. */
 .co-btn { font: inherit; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .co-btn[aria-expanded="true"] { color: var(--ink); }
