@@ -164,8 +164,16 @@ tr.more .more-head { font-weight: 600; margin-bottom: 0.25rem; }
 .paysec { display: grid; gap: 0.8rem; }
 .payfilters { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; }
 .payfilters > div { display: grid; gap: 0.3rem; min-width: 0; }
-.payfilters .grow { flex: 1 1 14rem; }
 .payfilters label { font-weight: 600; font-size: 0.9rem; }
+/* 15 Dec: More filters, a full-size control (not a text link) so it reads as one. */
+.morefilters { flex: 0 0 auto; }
+.morefilters[open] { flex: 1 1 100%; }
+.morefilters > summary { display: inline-block; cursor: pointer; font-weight: 600; font-size: 0.95rem; padding: 0.5rem 0.9rem; border: 2px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.morefilters[open] > summary { margin-bottom: 0.75rem; }
+/* inline-block drops the browser's disclosure marker, so the button draws its own: the state shows as a shape, not only by the panel appearing. */
+.morefilters > summary::-webkit-details-marker { display: none; }
+.morefilters > summary::before { content: "\25B8"; display: inline-block; width: 1.1em; }
+.morefilters[open] > summary::before { content: "\25BE"; }
 .payfilters select, .payfilters input { font: inherit; padding: 0.5rem 0.6rem; border: 2px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); min-width: 0; }
 /* Dropdown arrows (1 Dec): the browser's own arrow sat against the right border.
    After the select rules above, whose background shorthand would clear it.

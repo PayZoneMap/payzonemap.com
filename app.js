@@ -1,6 +1,6 @@
 // Loaded from data.json, built by the private App repo. Nothing here decides
 // a zone; see zoneFor below.
-fetch("data.json?v=31abd6c348").then(r => r.json()).then(main).catch(() => {
+fetch("data.json?v=150710e56e").then(r => r.json()).then(main).catch(() => {
   const lede = document.getElementById("lede");
   lede.textContent = "The zone data didn't load. Refresh the page to try again."; lede.hidden = false;
 });
@@ -58,6 +58,7 @@ const STR = {
   elsewhere: "Elsewhere in {state}",
   noMatch: "No place matches \u201c{q}\u201d. Try a nearby larger city or your state name.",
   example: "Example: Denver",
+  lastPlace: "Your last place",
   // Place card (2 Dec): a short label under each number; the longer note is in its ? hint.
   allShort: "Prices",
   allWhat: "Prices vs. the US average (100), {year}",
@@ -78,7 +79,8 @@ const STR = {
   mapCounty: "{county}, {st}: {place}. {zone} at {company}.",
   mapNotListed: "not listed",
   youAreHere: "Outlined: {place}",
-  tableHeading: "Your zone at each company",
+  tableHeadingPlace: "Your zone at each company: {place}",
+  tableHeadingExample: "Example: zones at each company for {place}",
   thCo: "Company",
   thZone: "Your zone",
   thWhy: "Why",
@@ -153,7 +155,7 @@ const STR = {
   payCountAmtLast: "{p} at {c} include {amt} ({covers}), plus {n} last seen.",
   payN: { posting: ["{n} posting", "{n} postings"], company: ["{n} company", "{n} companies"], range: ["{n} range", "{n} ranges"] },
   payByRole: "By role type: {list}.",
-  payWhere: "Location",
+  payWhere: "Show ranges for",
   payWhereHere: "{place}",
   payWhereAll: "Every zone",
   payIntro: "Ranges from each company's own postings, read {date}.",
@@ -164,7 +166,6 @@ const STR = {
   payRole: "Role type",
   payLevel: "Level",
   payCovers: "What the range covers",
-  payQ: "Job title contains",
   payAny: "Any",
   paySince: "Posted",
   paySinceAny: "Any time",
@@ -233,6 +234,8 @@ const STR = {
   payAlsoWords: { equity: "equity", bonus: "bonus" },
   payPosted: "Posted {date}",
   payLastSeen: "Last seen {date}",
+  payMoreFilters: "More filters",
+  payMoreFiltersN: "More filters ({n} set)",
   levelNames: { IC1: "IC1 entry", IC2: "IC2 mid", IC3: "IC3 senior", IC4: "IC4 staff", IC5: "IC5 senior staff", IC6: "IC6 principal", IC7: "IC7 distinguished", M1: "M1 manager", M2: "M2 senior manager", M3: "M3 director", M4: "M4 senior director", M5: "M5 VP", M6: "M6 SVP", M7: "M7 C-level" },
   aboutHeading: "Where this comes from",
   termsLink: "Terms, privacy and credits",
@@ -308,8 +311,15 @@ function fitTip(box) {
 document.addEventListener("click", () => openTip(null, false));
 document.addEventListener("keydown", e => { if (e.key === "Escape") openTip(null, false); });
 
+// isExample: true for the opening example, "last" for the place remembered from the
+// last visit (15 Dec), false for a place picked now or opened from a link.
 function render(place, isExample) {
-  document.getElementById("example-flag").hidden = !isExample;
+  const flag = document.getElementById("example-flag");
+  flag.hidden = !isExample;
+  flag.textContent = isExample === "last" ? t("lastPlace") : t("example");
+  // 15 Dec: the zone table now comes before the place card, so its heading names the place.
+  document.getElementById("table-heading").textContent = isExample === true
+    ? t("tableHeadingExample", { place: place.label }) : t("tableHeadingPlace", { place: place.label });
   document.getElementById("place-kind").textContent = place.county
     ? (place.kind === "metro" ? t("kindInMetro", { county: place.countyName, metro: place.metro.name }) : t("kindOutside", { county: place.countyName }))
     : (place.kind === "metro" ? t("kindMetro") : t("kindState"));
@@ -556,10 +566,10 @@ function tableItems(place) {
 // was the first idea, but phones have no hover, so each box shows a short
 // example instead; the label stays above it, and the no-match and bad-number
 // messages still say what to do when it matters.
-for (const [id, key] of [["place-input","placePh"],["company-input","companyPh"],["role-input","rolePh"],["amt-input","payAmtPh"],["pay-amt","payAmtPh"]])
+for (const [id, key] of [["place-input","placePh"],["company-input","companyPh"],["role-input","rolePh"],["amt-input","payAmtPh"]])
   document.getElementById(id).placeholder = t(key);
-for (const [id, key] of [["title","title"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-country-label","payCountry"],["pay-prov-label","payProv"],["pay-q-label","payQ"],["pay-amt-label","payAmt"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
-  ["example-flag","example"],["fact-all-what","allShort"],["fact-housing-what","housingShort"],["fact-band-what","bandShort"],["table-heading","tableHeading"],
+for (const [id, key] of [["title","title"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-country-label","payCountry"],["pay-prov-label","payProv"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
+  ["fact-all-what","allShort"],["fact-housing-what","housingShort"],["fact-band-what","bandShort"],
   ["th-co","thCo"],["th-zone","thZone"],["th-why","thWhy"],["th-src","thSrc"],["next-heading","nextHeading"],["terms-link","termsLink"],["story-link","storyLink"],["about-heading","aboutHeading"]]) {
   document.getElementById(id).textContent = t(key);
 }
@@ -568,7 +578,7 @@ for (const [id, key] of [["table-sort", "tableSort"], ["table-kind", "tableKind"
   document.getElementById(id + "-label").textContent = t(key);
   const sel = document.getElementById(id);
   STR[key + "Opts"].forEach((s, i) => sel.append(new Option(s, i)));
-  sel.addEventListener("change", () => { if (shownPlace) renderTable(shownPlace, shownExample); });
+  sel.addEventListener("change", () => { if (shownPlace) renderTable(shownPlace, shownKind); });
 }
 setTip("fact-housing-tip", t("housingWhat"));
 setTip("fact-band-tip", t("bandWhat"));
@@ -627,6 +637,11 @@ fetch("towns.json?v=9929200f9b").then(r => r.json()).then(lines => {
     if (p) TOWNS.push(p);
   }
   if (location.hash.startsWith("#c")) fromHash();
+  else if (shownKind === true && !input.value.trim() && document.activeElement !== input) {
+    // Same rule as at start-up: the example is still showing (no place from a link).
+    const last = placeFromId(lastPlaceId());
+    if (last) { input.value = last.label; render(last, "last"); }
+  }
   if (input.value.trim() && document.activeElement === input) { matches = search(input.value); showOptions(); }
 }).catch(() => { /* metro and state search still works */ });
 function norm(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.]/g, ""); }
@@ -668,7 +683,7 @@ function showOptions() {
 function choose(p) {
   input.value = p.label; matches = []; active = -1;
   list.hidden = true; input.setAttribute("aria-expanded", "false");
-  render(p, false);
+  render(p, false); rememberPlace(p);
   writeHash();
   ring(document.querySelector("section.place:not(.company-panel)"));
 }
@@ -781,7 +796,7 @@ async function initMap() {
     p.addEventListener("click", () => {
       show();
       const cp = countyPlace(c.id, countyById[c.id] || c.name);
-      if (cp) { input.value = cp.label; render(cp, false); writeHash(); }
+      if (cp) { input.value = cp.label; render(cp, false); rememberPlace(cp); writeHash(); }
     });
     counties.push(c); svg.append(p);
   }
@@ -796,8 +811,16 @@ async function initMap() {
 }
 
 const renderTable = render;
-let shownPlace = null, shownExample = true;
-render = (place, isExample) => { shownPlace = place; shownExample = isExample; renderTable(place, isExample); outlinePlace(place); renderPay(); };
+// shownKind keeps render()'s second argument as given (true, "last" or false), so a
+// re-render keeps the "Your last place" flag; shownExample is the yes/no form.
+let shownPlace = null, shownExample = true, shownKind = true;
+render = (place, isExample) => {
+  shownPlace = place; shownExample = isExample === true; shownKind = isExample; renderTable(place, isExample); outlinePlace(place); renderPay();
+};
+// 15 Dec (UX review): remember a place the visitor picks (search box or map) for the
+// next plain visit. Only its id, only in this browser; storage can be off or full,
+// which must not stop the page. A link they open isn't a pick, so it doesn't replace it.
+function rememberPlace(p) { try { localStorage.setItem(LAST_PLACE_KEY, p.hashId || p.id); } catch (e) {} }
 // ---- Pay ranges by role and level (24 Nov) ----
 // Built from current postings at companies whose range labels we can match
 // to their zones. The company's own words come first; our IC/M level sits
@@ -808,17 +831,18 @@ let PAY = null, payShown = 50, payWhereTouched = false;
 // picking a place first. It starts on "Every zone" until a place is chosen.
 const payEls = { where: document.getElementById("pay-where"), role: document.getElementById("pay-role"), level: document.getElementById("pay-level"),
   covers: document.getElementById("pay-covers"), since: document.getElementById("pay-since"), work: document.getElementById("pay-work"),
-  dist: document.getElementById("pay-dist"), q: document.getElementById("pay-q"), amt: document.getElementById("pay-amt"),
+  dist: document.getElementById("pay-dist"), // 15 Dec (UX review): title and amount are the top bar's boxes; the pay
+  // section's own copies, kept in step with them until now, are gone.
+  q: document.getElementById("role-input"), amt: document.getElementById("amt-input"),
   country: document.getElementById("pay-country"), prov: document.getElementById("pay-prov") };
 // Pay search (24 Nov, Randi): enter a number, see postings whose range includes
 // it. Ranges are matched only against ranges that cover the same kind of pay:
 // with "Any" chosen, it switches to base pay and says so. Counts, no averages.
 let payCoversAuto = false;
 // Top search (24 Nov). The role and pay search lived only in the pay section,
-// below the map, where a first visit never scrolled. The top fields are the
-// same two boxes as the pay section's title and amount, kept in step both
-// ways, with a count and a button down to the postings.
-const topEls = { role: document.getElementById("role-input"), amt: document.getElementById("amt-input") };
+// below the map, where a first visit never scrolled. Since 15 Dec the top
+// fields are the pay section's title and amount filters (its own copies,
+// kept in step both ways until then, are gone).
 function payAmountOf(s) {
   s = (s || "").toLowerCase().replace(/[$,\s]/g, "");
   const hr = /(\/h(ou)?r|perhour|anhour|hourly|\/h)$/.test(s);
@@ -852,10 +876,6 @@ fetch("pay.json?v=9ee1876ec4").then(r => r.ok ? r.json() : null).then(p => {
   }
   payEls.where.value = shownExample ? "all" : "here";
   for (const e of Object.values(payEls)) e.addEventListener("input", () => { payShown = 50; payWhereTouched ||= e === payEls.where; renderPay(); ring(document.getElementById("pay-section")); });
-  for (const [top, box] of [[topEls.role, payEls.q], [topEls.amt, payEls.amt]])
-    top.addEventListener("input", () => { box.value = top.value; payShown = 50; renderPay(); ring(document.getElementById("pay-section")); });
-  // Anything typed at the top before pay.json arrived.
-  payEls.q.value ||= topEls.role.value; payEls.amt.value ||= topEls.amt.value;
   renderPay();
 }).catch(() => {});
 const money = n => "$" + Math.round(n).toLocaleString("en-US");
@@ -941,6 +961,11 @@ function renderPay() {
   const origin = originOf(shownPlace);
   payEls.dist.disabled = !origin;
   if (!origin) payEls.dist.value = "";
+  // 15 Dec: the More filters button counts the filters behind it that are set (a
+  // pay amount sets "What it covers" to base pay, and that counts too). Counted after
+  // the distance reset above, so a filter that no longer applies isn't counted.
+  const moreSet = [payEls.level, payEls.covers, payEls.since, payEls.work, payEls.dist].filter(e => e.value !== "" && !e.closest("[hidden]")).length;
+  document.getElementById("pay-more-summary").textContent = moreSet ? t("payMoreFiltersN", { n: moreSet }) : t("payMoreFilters");
   payEls.dist.options[0].text = origin ? t("payDistAny") : t("payDistNoPlace");
   for (const o of [...payEls.dist.options].slice(1)) o.text = origin ? t("payDistOpt", { n: o.value, place: origin.label }) : "";
   const role = payEls.role.value, level = payEls.level.value, cov = payEls.covers.value, q = norm(payEls.q.value.trim()), since = payEls.since.value;
@@ -1021,8 +1046,6 @@ function renderPay() {
   // An amount that can't be read says so in the count line, which had its own line before.
   if (amtRaw && amt === null) countText = t("payAmtBad");
   document.getElementById("pay-count").textContent = countText;
-  if (topEls.role.value !== payEls.q.value) topEls.role.value = payEls.q.value;
-  if (topEls.amt.value !== payEls.amt.value) topEls.amt.value = payEls.amt.value;
   payPlace(!!(payEls.q.value.trim() || amtRaw));
   const tb = document.getElementById("pay-rows"); tb.replaceChildren();
   for (const r of hits.slice(0, payShown)) {
@@ -1141,7 +1164,7 @@ function writeHash() {
 function chooseCompany(co) {
   selectedCompany = co; cInput.value = co ? co.name : ""; cMatches = []; cActive = -1;
   cList.hidden = true; cInput.setAttribute("aria-expanded", "false");
-  renderCompanyPanel(); paintMap(); if (shownPlace) render(shownPlace, shownExample); writeHash();
+  renderCompanyPanel(); paintMap(); if (shownPlace) render(shownPlace, shownKind); writeHash();
   ring(co ? document.getElementById("company-panel") : document.querySelector("section.place:not(.company-panel)"));
 }
 cInput.addEventListener("input", () => {
@@ -1183,6 +1206,13 @@ input.addEventListener("keydown", e => {
 });
 input.addEventListener("blur", () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); });
 
+const LAST_PLACE_KEY = "pzm-place";
+function lastPlaceId() { try { return localStorage.getItem(LAST_PLACE_KEY); } catch (e) { return null; } }
+// A place from its id: a metro or state ("m19740", "st-CO"), or a county ("c06033")
+// once towns.json has loaded.
+function placeFromId(h) {
+  return (h && Object.prototype.hasOwnProperty.call(placeById, h) ? placeById[h] : null) || (h && h.startsWith("c") && countyById[h.slice(1)] ? countyPlace(h.slice(1), countyById[h.slice(1)]) : null);
+}
 function fromHash() {
   // "#m19740", "#m19740&co=asana" or "#co=asana" (older links are just the place id).
   const parts = location.hash.slice(1).split("&");
@@ -1190,10 +1220,15 @@ function fromHash() {
   const co = coPart ? DATA.companies.list.find(c => slug(c.name) === coPart.slice(3)) : null;
   const h = parts.find(x => x && !x.startsWith("co=")) || "";
   if (co !== selectedCompany) { selectedCompany = co || null; cInput.value = co ? co.name : ""; renderCompanyPanel(); if (counties.length) paintMap(); }
-  const p = placeById[h] || (h.startsWith("c") && countyById[h.slice(1)] ? countyPlace(h.slice(1), countyById[h.slice(1)]) : null);
+  const p = placeFromId(h);
   if (p) { input.value = p.label; render(p, false); return true; }
   return !!co && !h;
 }
 window.addEventListener("hashchange", fromHash);
-if (!fromHash() || !shownPlace) render(placeById["m19740"], true);
+// 15 Dec: a plain visit opens the last place picked here, if it's still a place;
+// a link with a place in it always wins. A county waits for towns.json (below).
+if (!fromHash() || !shownPlace) {
+  const last = placeFromId(lastPlaceId());
+  if (last) { input.value = last.label; render(last, "last"); } else render(placeById["m19740"], true);
+}
 }
