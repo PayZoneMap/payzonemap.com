@@ -746,6 +746,9 @@ function paintMap() {
 function outlinePlace(place) {
   currentPlace = place;
   if (!youPath || !window.topojson || !MAPTOPO) return;
+  // 15 Dec: no outline while the opening example shows (place is null then); on a
+  // first visit the outlined Denver read as "this is you" before anything was typed.
+  if (!place) { youPath.setAttribute("d", ""); return; }
   const geoms = MAPTOPO.objects.counties.geometries.filter(g =>
     place.county ? g.id === place.county : placeForCounty(g.id) === place);
   youPath.setAttribute("d", geoms.length ? pathOf(topojson.merge(MAPTOPO, geoms)) : "");
@@ -815,7 +818,7 @@ const renderTable = render;
 // re-render keeps the "Your last place" flag; shownExample is the yes/no form.
 let shownPlace = null, shownExample = true, shownKind = true;
 render = (place, isExample) => {
-  shownPlace = place; shownExample = isExample === true; shownKind = isExample; renderTable(place, isExample); outlinePlace(place); renderPay();
+  shownPlace = place; shownExample = isExample === true; shownKind = isExample; renderTable(place, isExample); outlinePlace(isExample === true ? null : place); renderPay();
 };
 // 15 Dec (UX review): remember a place the visitor picks (search box or map) for the
 // next plain visit. Only its id, only in this browser; storage can be off or full,
