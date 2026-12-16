@@ -102,6 +102,8 @@ const STR = {
   moreRolesBlockedLast: "Their job board stopped allowing automated reads; these are from their last read, {date}.",
   moreRolesBlockedNone: "Their job board stopped allowing automated reads; none of the ranges from their last read, {date}, are for this zone.",
   moreRolesAll: "See all {n} in posted pay ranges",
+  moreRolesMap: "Show {company}'s zones",
+  moreRolesEvery: "See every zone",
   wrong: "Was this wrong?",
   reportedLabel: "Reported by people: ",
   reportedOne: "1 was told {zone}",
@@ -117,7 +119,7 @@ const STR = {
   mapAll: "All companies (typical zone)",
   typical: ["Usually a top zone", "Usually a middle zone", "Usually a bottom zone"],
   typicalWhat: "Top zone at {t}, middle at {m}, bottom at {b} of the {n} companies that list it.",
-  typicalNone: "No company lists this place yet.",
+  typicalNone: "None yet. Companies with one US range still cover it.",
   mapCountyAll: "{county}, {st}: {place}. {typical}: top at {t}, middle at {m}, bottom at {b} of {n} companies.",
   likely: "Most companies that list it put it in their {band} zone ({k} of {n}).",
   bandLower: { top: "top", middle: "middle", bottom: "bottom" },
@@ -147,7 +149,7 @@ const STR = {
   payIntroAll: "Ranges from each company's own postings, read {date}.",
   payHourly: "{range} an hour",
   payAmt: "Pay amount",
-  roleLabel: "Role or job title",
+  roleLabel: "Job title",
   rolePh: "Product manager",
   payAmtPh: "150k, or 25 an hour",
   payAmtBad: "Enter a number, like 150k or 25.",
@@ -200,7 +202,8 @@ const STR = {
   payCount: "{p} at {c}.",
   payCountLast: "{p} at {c}, plus {n} last seen.",
   payCountOnlyLast: "No current postings match; {n} last seen.",
-  payNone: "No current postings match. Try another role, level or title.",
+  payNone: "No current postings match.",
+  payClear: "Clear filters",
   payMore: "Show more",
   pthJob: "Job",
   pthLevel: "Level",
@@ -216,7 +219,7 @@ const STR = {
   payBlockedCo: "{company}'s job board stopped allowing automated reads, so their postings aren't shown. Last read {date}.",
   payBlockedLine: "{company}: not shown, their job board stopped allowing automated reads (last read {date})",
   payBlockedLast: "{company}'s job board stopped allowing automated reads, so these are the ranges from its last read, {date}.",
-  payBlockedLastNone: "{company}'s job board stopped allowing automated reads, and none of the ranges from its last read, {date}, match. Try another role, level or title.",
+  payBlockedLastNone: "{company}'s job board stopped allowing automated reads, and none of the ranges from its last read, {date}, match.",
   payBlockedLineLast: "{company}: their job board stopped allowing automated reads; ranges shown from their last read, {date}",
   // 500 since 26 Nov (was 150). Boards that come as one list are read whole.
   payCoverageNote: "Postings without a range we can match to a zone aren't shown. We read up to 500 postings per company each week, or the whole board where it comes as one list.",
@@ -456,7 +459,8 @@ let payByCo = null;
 function fillMore(co, place, z, zBox, rBox) {
   const ci = DATA.companies.list.indexOf(co), zl = DATA.zoneLists[ci];
   zBox.replaceChildren(); rBox.replaceChildren();
-  if (!co.one_range && co.zones.length > 1) {
+  // 15 Dec: not when this company is the one picked; its panel above shows the same list.
+  if (!co.one_range && co.zones.length > 1 && co !== selectedCompany) {
     const ul = el("ul", "zonelist");
     co.zones.forEach((zn, i) => {
       const li = el("li"), parts = [...zl.zones[i].metros, ...zl.zones[i].states];
@@ -469,6 +473,16 @@ function fillMore(co, place, z, zBox, rBox) {
     });
     if (zl.unlisted) { const li = el("li"); li.append(el("span", "zplaces", t("companyUnlisted", { text: zl.unlisted }))); ul.append(li); }
     zBox.append(el("p", "more-head", t("moreZones")), ul);
+  }
+  // 15 Dec (UX review): the company's own view (its panel and the map in its zones)
+  // was reachable only by company search, a link, or "See all" with more than five
+  // postings. A button on the right of every details row, not for the one picked.
+  if (co !== selectedCompany) {
+    const b = el("button", "linkbtn", t("moreRolesMap", { company: co.name })); b.type = "button";
+    // Focus goes to the panel's heading (the button itself is rebuilt away), which also
+    // scrolls it into view, so keyboard and screen-reader users land where the page went.
+    b.addEventListener("click", () => { chooseCompany(co); document.getElementById("company-name").focus(); });
+    const p = el("p", "actions"); p.append(b); zBox.append(p);
   }
   zBox.hidden = !zBox.firstChild;
   rBox.hidden = true;
@@ -498,6 +512,16 @@ function fillMore(co, place, z, zBox, rBox) {
     }
     if (!cv) return true;
     rBox.append(el("p", "note", t("moreRolesNone", { date: cv[3] || PAY.snapshot })));
+    // 15 Dec: a way forward, the company's ranges in every zone.
+    if ((payByCo.get(ci) || []).length) {
+      const b = el("button", "linkbtn", t("moreRolesEvery")); b.type = "button";
+      b.addEventListener("click", () => {
+        payWhereTouched = true; payEls.where.value = "all"; payEls.country.value = "us";
+        chooseCompany(co);
+        document.getElementById("pay-heading").focus();
+      });
+      const p = el("p", "actions"); p.append(b); rBox.append(p);
+    }
   } else {
     const ul = el("ul", "more-list");
     for (const pi of posts.slice(0, MORE_ROLES)) {
@@ -514,9 +538,9 @@ function fillMore(co, place, z, zBox, rBox) {
       b.addEventListener("click", () => {
         payWhereTouched = true; payEls.where.value = "here"; payEls.country.value = "us";
         chooseCompany(co);
-        document.getElementById("pay-section").scrollIntoView({ block: "start" });
+        document.getElementById("pay-heading").focus();
       });
-      rBox.append(b);
+      const p = el("p", "actions"); p.append(b); rBox.append(p);
     }
   }
   rBox.hidden = false;
@@ -799,7 +823,12 @@ async function initMap() {
     p.addEventListener("click", () => {
       show();
       const cp = countyPlace(c.id, countyById[c.id] || c.name);
-      if (cp) { input.value = cp.label; render(cp, false); rememberPlace(cp); writeHash(); }
+      if (cp) {
+        input.value = cp.label; render(cp, false); rememberPlace(cp); writeHash();
+        // 15 Dec: the zone table (the answer) sits above the map now; bring it into view.
+        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.querySelector(".table-section").scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+      }
     });
     counties.push(c); svg.append(p);
   }
@@ -1049,6 +1078,11 @@ function renderPay() {
   // An amount that can't be read says so in the count line, which had its own line before.
   if (amtRaw && amt === null) countText = t("payAmtBad");
   document.getElementById("pay-count").textContent = countText;
+  // 15 Dec (UX review): no match and a filter set gets a way forward.
+  // Only filters that apply in this view (a hidden box, like Distance in the Canada view,
+  // narrows nothing), and not for a blocked company with nothing to show.
+  document.getElementById("pay-clear-box").hidden = !!hits.length || (gone && !goneHasLast)
+    || !PAY_CLEARABLE().some(e => e.value !== "" && !e.closest("[hidden]"));
   payPlace(!!(payEls.q.value.trim() || amtRaw));
   const tb = document.getElementById("pay-rows"); tb.replaceChildren();
   for (const r of hits.slice(0, payShown)) {
@@ -1104,6 +1138,18 @@ function renderPay() {
   more.hidden = hits.length <= payShown; more.textContent = t("payMore");
 }
 document.getElementById("pay-more").addEventListener("click", () => { payShown += 50; renderPay(); });
+// Clear filters (15 Dec): everything that narrows the postings except Country and
+// "Show ranges for", which choose what to look at rather than filter it.
+// Province counts as a filter like Distance does (15 Dec review).
+const PAY_CLEARABLE = () => [payEls.role, payEls.level, payEls.covers, payEls.since, payEls.work, payEls.dist, payEls.prov, payEls.q, payEls.amt];
+document.getElementById("pay-clear").textContent = t("payClear");
+document.getElementById("pay-clear").addEventListener("click", () => {
+  for (const e of PAY_CLEARABLE()) e.value = "";
+  // Focus first: the button hides itself, and with focus inside the section it stays
+  // where it is in every browser (payPlace won't move it), with the results in view.
+  document.getElementById("pay-heading").focus();
+  payCoversAuto = false; payShown = 50; renderPay();
+});
 
 
 // ---- Company search (24 Nov, Randi: too many companies for a dropdown) ----

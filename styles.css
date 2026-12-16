@@ -118,6 +118,8 @@ td.co { font-weight: 600; }
 .reported { margin-top: 0.45rem; padding: 0.35rem 0.5rem; border-left: 3px solid var(--warn); background: var(--warn-soft); font-size: 0.85rem; border-radius: 0 4px 4px 0; }
 .wrong { display: inline-block; margin-top: 0.4rem; font-size: 0.85rem; }
 .note { font-size: 0.85rem; color: var(--muted); margin-top: 0.3rem; }
+/* 15 Dec (UX review): action buttons sit on the right edge (the shared actions-on-the-right rule). */
+.actions { text-align: right; margin: 0.4rem 0; }
 /* 3 Dec: the company name opens a details row under it. */
 .co-btn { font: inherit; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .co-btn[aria-expanded="true"] { color: var(--ink); }
