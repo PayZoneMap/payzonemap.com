@@ -169,6 +169,18 @@ tr.more .more-head { font-weight: 600; margin-bottom: 0.25rem; }
 
 .next { display: grid; gap: 0.6rem; }
 .paysec { display: grid; gap: 0.8rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.payfall { display: grid; gap: 0.5rem; }
+.payfall ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.payfall li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.7rem 0.9rem; }
+.payfall li + li { border-top: 1px solid var(--line); }
+.payfall li.on { box-shadow: inset 3px 0 0 var(--accent); }
+.payfall .actions { max-width: none; }
+#pay-list { scroll-margin-top: 1rem; }
+.payfall .n { font-weight: 600; }
+.payfall .sub { font-size: 0.85rem; color: var(--muted); }
+.payfall .linkbtn { flex: none; padding: 0.3rem 0; }
+.payfall .linkbtn[aria-current] { color: var(--ink); text-decoration: none; }
 .payfilters { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; }
 .payfilters > div { display: grid; gap: 0.3rem; min-width: 0; }
 .payfilters label { font-weight: 600; font-size: 0.9rem; }
@@ -191,6 +203,20 @@ tr.more .more-head { font-weight: 600; margin-bottom: 0.25rem; }
   background-position: calc(100% - 1.15rem) 55%, calc(100% - 0.8rem) 55%; background-size: 0.36rem 0.36rem; background-repeat: no-repeat; }
 .paytable .amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .paytable .co { font-weight: 600; }
+/* 17 Dec: on a phone each posting is stacked, its range right under the title. As a
+   table the range sat off screen to the right. */
+@media (max-width: 40rem) {
+  .paytable { min-width: 0; }
+  .paytable thead { display: none; }
+  .paytable, .paytable tbody { display: block; }
+  .paytable tr { display: grid; gap: 0.35rem; padding: 0.8rem 0.9rem; border-bottom: 1px solid var(--line); }
+  .paytable tr:last-child { border-bottom: 0; }
+  .paytable td { display: block; padding: 0; border: 0; }
+  .paytable td:nth-child(3) { order: 2; }
+  .paytable td:nth-child(1) { order: 1; }
+  .paytable td:nth-child(2) { order: 3; }
+  .paytable td:nth-child(4) { order: 4; }
+}
 .paytable .sub { font-size: 0.85rem; color: var(--muted); }
 .paycov summary { cursor: pointer; font-size: 0.92rem; }
 .paycov ul { margin: 0.5rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; font-size: 0.9rem; color: var(--muted); }

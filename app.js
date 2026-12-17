@@ -152,15 +152,44 @@ const STR = {
   payHeadingAllCo: "Posted pay ranges at {company}, every zone",
   payIntroAll: "Ranges from each company's own postings, read {date}.",
   payHourly: "{range} an hour",
-  payAmt: "Pay amount",
+  payAmt: "Pay you have or want",
+  payStays: "Stays on this device.",
   roleLabel: "Job title",
   rolePh: "Product manager",
   payAmtPh: "150k, or 25 an hour",
   payAmtBad: "Enter a number, like 150k or 25.",
-  payCountAmt: "{p} at {c} include {amt} ({covers}).",
-  payCountAmtLast: "{p} at {c} include {amt} ({covers}), plus {n} last seen.",
-  payN: { posting: ["{n} posting", "{n} postings"], company: ["{n} company", "{n} companies"], range: ["{n} range", "{n} ranges"] },
-  payByRole: "By role type: {list}.",
+  // Where a pay amount falls (17 Dec). Each line is [none, one, more].
+  payFallHeading: "Where {amt} falls",
+  payFallHeadingCo: "Where {amt} falls at {company}",
+  payFallSub: "{what}. {covers}.",
+  payFallNearSub: "within {n} miles of {place} or remote",
+  payFallSince: "posted since {date}",
+  payFallAnyTitle: "Every job title",
+  payFallLines: {
+    above: ["No postings start above it", "{p} starts above it", "{p} start above it"],
+    include: ["No postings include it", "{p} includes it", "{p} include it"],
+    below: ["No postings top out below it", "{p} tops out below it", "{p} top out below it"]
+  },
+  payFallCosLast: "{c}, plus {n} last seen",
+  payFallPlusLast: "Plus {n} last seen",
+  payFallLast: "{n} last seen",
+  payFallShow: "Show these",
+  payFallShowing: "Showing below",
+  payFallNew: "These are ranges for new hires, at companies that post pay.",
+  payFallNear: "Only jobs near {place} or remote ({n})",
+  payFallFar: "Show every company's range here",
+  payFallFarAll: "Show jobs everywhere",
+  payFallFarCo: "Show every {company} posting",
+  payFallFew: ["Only 1 posting matches, so treat it as an example.", "Only {n} postings match, so treat them as examples."],
+  payFallSilent: ["1 more doesn't say what its range covers, so it isn't compared.", "{n} more don't say what the range covers, so they aren't compared."],
+  payFallOther: ["1 more lists on-target or bonus-included pay, so it isn't compared.", "{n} more list on-target or bonus-included pay, so they aren't compared."],
+  payFallHourly: ["1 more lists an hourly rate, so it isn't compared.", "{n} more list an hourly rate, so they aren't compared."],
+  payFallYearly: ["1 more lists a yearly salary, so it isn't compared.", "{n} more list a yearly salary, so they aren't compared."],
+  payFallRead: "We read that as {amt}.",
+  payShorter: "A shorter job title may find more.",
+  payLevelNone: "{n} with no level stated left out.",
+  payN: { posting: ["{n} posting", "{n} postings"], closed: ["{n} closed posting", "{n} closed postings"], company: ["{n} company", "{n} companies"], range: ["{n} range", "{n} ranges"] },
+  payByRole: "The ones showing, by role type: {list}.",
   payWhere: "Show ranges for",
   payWhereHere: "{place}",
   payWhereAll: "Every zone",
@@ -637,7 +666,7 @@ function tableItems(place) {
 // messages still say what to do when it matters.
 for (const [id, key] of [["place-input","placePh"],["company-input","companyPh"],["role-input","rolePh"],["amt-input","payAmtPh"]])
   document.getElementById(id).placeholder = t(key);
-for (const [id, key] of [["title","title"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-country-label","payCountry"],["pay-prov-label","payProv"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
+for (const [id, key] of [["title","title"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["amt-stays","payStays"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-country-label","payCountry"],["pay-prov-label","payProv"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
   ["fact-all-what","allShort"],["fact-housing-what","housingShort"],["fact-band-what","bandShort"],
   ["th-co","thCo"],["th-zone","thZone"],["th-why","thWhy"],["th-src","thSrc"],["next-heading","nextHeading"],["terms-link","termsLink"],["story-link","storyLink"],["about-heading","aboutHeading"]]) {
   document.getElementById(id).textContent = t(key);
@@ -908,6 +937,8 @@ function rememberPlace(p) { try { localStorage.setItem(LAST_PLACE_KEY, p.hashId 
 let PAY = null, payShown = 50, payWhereTouched = false;
 // Role search (24 Nov, Randi): "Every zone" lets a role be looked up without
 // picking a place first. It starts on "Every zone" until a place is chosen.
+const FALL = ["above", "include", "below"], NEAR_MILES = 50, FEW = 10;
+let payFall = null, payFallFor = ""; // the line someone opened, for this question; null opens the first that has postings
 const payEls = { where: document.getElementById("pay-where"), role: document.getElementById("pay-role"), level: document.getElementById("pay-level"),
   covers: document.getElementById("pay-covers"), since: document.getElementById("pay-since"), work: document.getElementById("pay-work"),
   dist: document.getElementById("pay-dist"), // 15 Dec (UX review): title and amount are the top bar's boxes; the pay
@@ -917,6 +948,9 @@ const payEls = { where: document.getElementById("pay-where"), role: document.get
 // Pay search (24 Nov, Randi): enter a number, see postings whose range includes
 // it. Ranges are matched only against ranges that cover the same kind of pay:
 // with "Any" chosen, it switches to base pay and says so. Counts, no averages.
+// 17 Dec: it also shows the postings whose range starts above the number, or tops
+// out below it. Showing only those that include it hid the ones that say a pay is
+// low (Boston, senior product manager, $140,000: 42 shown, 96 hidden).
 let payCoversAuto = false;
 // Top search (24 Nov). The role and pay search lived only in the pay section,
 // below the map, where a first visit never scrolled. Since 15 Dec the top
@@ -954,7 +988,27 @@ fetch("pay.json?v=9ee1876ec4").then(r => r.ok ? r.json() : null).then(p => {
     for (const r of p.ca.rows) caPer.set(r[1], (caPer.get(r[1]) || 0) + 1);
   }
   payEls.where.value = shownExample ? "all" : "here";
-  for (const e of Object.values(payEls)) e.addEventListener("input", () => { payShown = 50; payWhereTouched ||= e === payEls.where; renderPay(); ring(document.getElementById("pay-section")); });
+  for (const f of FALL) {
+    const li = el("li"), text = el("div"), btn = el("button", "linkbtn");
+    btn.type = "button"; btn.id = "pay-fall-" + f; text.id = btn.id + "-text";
+    btn.setAttribute("aria-describedby", text.id);
+    btn.addEventListener("click", () => {
+      payFall = f; payShown = 50; renderPay();
+      // The list sits below the filters, out of sight on a phone, so go to it.
+      const box = document.getElementById("pay-list");
+      box.focus({ preventScroll: true }); box.scrollIntoView({ block: "start" });
+    });
+    li.append(text, btn); document.getElementById("pay-fall-lines").append(li);
+  }
+  // Typing waits for a short pause (17 Dec): with no title, each redraw goes through
+  // every posting and took up to a third of a second.
+  let typing;
+  for (const e of Object.values(payEls)) e.addEventListener("input", () => {
+    payShown = 50; payWhereTouched ||= e === payEls.where;
+    clearTimeout(typing);
+    const draw = () => { renderPay(); ring(document.getElementById("pay-section")); };
+    if (e === payEls.q || e === payEls.amt) typing = setTimeout(draw, 150); else draw();
+  });
   renderPay();
 }).catch(() => {});
 const money = n => "$" + Math.round(n).toLocaleString("en-US");
@@ -1008,6 +1062,13 @@ function miles(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
   return 3958.8 * 2 * Math.asin(Math.sqrt(h));
 }
+// One spoken summary once typing pauses, not every redraw of the three lines.
+let sayTimer;
+function sayFall(text) {
+  const box = document.getElementById("pay-fall-say");
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => { if (box.textContent !== text) box.textContent = text; }, 700);
+}
 function renderPay() {
   const sec = document.getElementById("pay-section");
   if (!PAY || !shownPlace) { sec.hidden = true; return; }
@@ -1034,6 +1095,7 @@ function renderPay() {
   // 14 Dec: the dates above are current reads; last-seen rows carry older dates.
   if (PAY.lastSeen) document.getElementById("pay-intro").textContent += " " + t("payIntroLast");
   const amtRaw = payEls.amt.value.trim(), amt = amtRaw ? payAmountOf(amtRaw) : null;
+  document.getElementById("amt-stays").hidden = !amtRaw;
   if (amt !== null && payEls.covers.value === "") { payEls.covers.value = "0"; payCoversAuto = true; }
   if (!amtRaw && payCoversAuto) { payEls.covers.value = ""; payCoversAuto = false; }
   if (payEls.covers.value !== "0") payCoversAuto = payCoversAuto && payEls.covers.value === "0";
@@ -1043,7 +1105,7 @@ function renderPay() {
   // 15 Dec: the More filters button counts the filters behind it that are set (a
   // pay amount sets "What it covers" to base pay, and that counts too). Counted after
   // the distance reset above, so a filter that no longer applies isn't counted.
-  const moreSet = [payEls.level, payEls.covers, payEls.since, payEls.work, payEls.dist].filter(e => e.value !== "" && !e.closest("[hidden]")).length;
+  const moreSet = [payEls.covers, payEls.since, payEls.work, payEls.dist].filter(e => e.value !== "" && !e.closest("[hidden]")).length;
   document.getElementById("pay-more-summary").textContent = moreSet ? t("payMoreFiltersN", { n: moreSet }) : t("payMoreFilters");
   payEls.dist.options[0].text = origin ? t("payDistAny") : t("payDistNoPlace");
   for (const o of [...payEls.dist.options].slice(1)) o.text = origin ? t("payDistOpt", { n: o.value, place: origin.label }) : "";
@@ -1052,11 +1114,14 @@ function renderPay() {
   const noDate = new Set(), noWork = new Set(), noPlace = new Set(), noProv = new Set(), near = new Map();
   // A remote posting passes any distance: where it lists a town, that's often only the
   // company's office or the state it hires in.
+  const within = (post, d) => post[7] === "Remote" || post[8].some(i => miles(origin.at, PAY.places[i]) <= d);
   const nearEnough = (pi, post) => {
-    if (post[7] === "Remote") return true;
-    if (!near.has(pi)) near.set(pi, post[8].some(i => miles(origin.at, PAY.places[i]) <= dist));
+    if (!near.has(pi)) near.set(pi, within(post, dist));
     return near.get(pi);
   };
+  // Postings left out because their pay is another kind (or doesn't say which), or
+  // the level isn't stated. 3 in PAY.covers is "Not stated".
+  const offSilent = new Set(), offCovers = new Set(), offUnit = new Set(), noLevel = new Set();
   // Canadian rows (3 Dec) have provinces where US rows have a zone: no zone or
   // distance test; a province picked keeps rows naming it, and a remote posting that
   // names no province, as a remote posting passes any distance.
@@ -1066,25 +1131,38 @@ function renderPay() {
     if (!ca && !all && zi !== -1 && ans[ci][0] !== zi) return false;
     if (!ca && !all && zi === -1 && ans[ci][0] < 0) return false;
     if (role !== "" && String(post[1]) !== role) return false;
-    if (cov !== "" && String(covers) !== cov) return false;
+    if (cov !== "" && String(covers) !== cov && !(amt !== null && payCoversAuto)) return false;
     const lv = lvlR || post[2];
-    if (level === "none" ? !!lv : (level !== "" && lv !== level)) return false;
     if (q && !norm(post[0]).includes(q)) return false;
-    if (amt !== null && (hourly(amt) !== hourly(r[4]) || amt < r[3] || amt > r[4])) return false;
-    if (since && !post[4]) { noDate.add(pi); return false; }
+    if (level === "none" ? !!lv : (level !== "" && lv && lv !== level)) return false;
+    const other = cov !== "" && String(covers) !== cov ? (covers === 3 ? offSilent : offCovers)
+      : amt !== null && hourly(amt) !== hourly(r[4]) ? offUnit : null;
+    const bare = level !== "" && level !== "none" && !lv;
+    if (bare && other) return false; // out for two reasons, so not counted as either
+    const off = other || (bare ? noLevel : null);
+    if (since && !post[4]) { if (!off) noDate.add(pi); return false; }
     if (since && post[4] < since) return false;
-    if (work && !post[7]) { noWork.add(pi); return false; }
+    if (work && !post[7]) { if (!off) noWork.add(pi); return false; }
     if (work && post[7] !== work) return false;
-    if (dist && post[7] !== "Remote" && !post[8].length) { noPlace.add(pi); return false; }
+    if (dist && post[7] !== "Remote" && !post[8].length) { if (!off) noPlace.add(pi); return false; }
     if (dist && !nearEnough(pi, post)) return false;
-    if (prov && !zi.length && post[7] !== "Remote") { noProv.add(pi); return false; }
+    if (prov && !zi.length && post[7] !== "Remote") { if (!off) noProv.add(pi); return false; }
     if (prov && zi.length && !zi.includes(prov)) return false;
+    // Counted last, so what's said to be left out is only what matches otherwise.
+    if (off) { if (!post[9]) off.add(pi); return false; }
     return true;
   });
   // Every zone: keep each posting's zones together, highest-paid posting first.
   // 14 Dec: last-seen rows (closed postings, PAY.postings[pi][9] is the day) come
   // after the current ones, each group in the order it had before.
   const lastOf = r => PAY.postings[r[1]][9] ? 1 : 0;
+  // 17 Dec: which line each posting is on. Any range that includes the amount wins,
+  // then any that starts above it, so a posting is on one line only.
+  const fallOfRow = r => amt < r[3] ? 0 : amt <= r[4] ? 1 : 2, RANK = [1, 0, 2], fallOf = new Map();
+  if (amt !== null) for (const r of hits) {
+    const f = fallOfRow(r), was = fallOf.get(r[1]);
+    if (was === undefined || RANK[f] < RANK[was]) fallOf.set(r[1], f);
+  }
   if (all && !ca) {
     const top = new Map();
     for (const r of hits) top.set(r[1], Math.max(top.get(r[1]) || 0, r[4]));
@@ -1102,8 +1180,7 @@ function renderPay() {
   const goneHasLast = gone && (ca ? PAY.ca.rows : PAY.rows).some(r => r[0] === coIdx && PAY.postings[r[1]][9]);
   let countText = !hits.length ? (gone ? t(goneHasLast ? "payBlockedLastNone" : "payBlockedCo", { company: selectedCompany.name, date: gone }) : t("payNone"))
     : !posts.size ? t("payCountOnlyLast", { n: nLast })
-    : amt !== null
-    ? t(lastPosts.size ? "payCountAmtLast" : "payCountAmt", { p: nOf("posting", posts.size), c: nOf("company", cos.size), amt: amtText, covers: PAY.covers[+cov].toLowerCase(), n: nLast })
+    : amt !== null ? ""
     : t(lastPosts.size ? "payCountLast" : "payCount", { p: nOf("posting", posts.size), c: nOf("company", cos.size), n: nLast });
   // 14 Dec: a blocked company's ranges are now its last read, shown as last seen.
   if (gone && lastPosts.size) countText = t("payBlockedLast", { company: selectedCompany.name, date: gone }) + " " + countText;
@@ -1113,18 +1190,86 @@ function renderPay() {
   // the count both say it), "Levels are our match" (each row says what it matched),
   // and the coverage note, which now opens with the by-company list. The role-type
   // split only shows when no role type is chosen.
-  if (amt !== null && posts.size && role === "") {
-    const fam = new Map();
-    for (const pi of posts) { const f = PAY.families[PAY.postings[pi][1]]; fam.set(f, (fam.get(f) || 0) + 1); }
-    countText += " " + t("payByRole", { list: [...fam].sort((a, b) => b[1] - a[1]).map(([f, n]) => f + " " + n).join(", ") });
+  // 17 Dec: three lines say where the amount falls; the list holds the open line's
+  // postings. With only closed postings (a company whose board blocks reads), the
+  // lines count those and say closed.
+  const fallBox = document.getElementById("pay-fall"), falls = amt !== null && hits.length > 0;
+  let list = hits, open = -1;
+  // A new place, company, title or amount is a new question, so it opens on the first
+  // line again; a filter keeps the line that's open.
+  const asked = [pid, coIdx, q, amtRaw, ca, all].join("|");
+  if (asked !== payFallFor) { payFallFor = asked; payFall = null; }
+  fallBox.hidden = !falls;
+  if (!falls) sayFall("");
+  if (!falls) document.getElementById("pay-list").setAttribute("aria-label", document.getElementById("pay-heading").textContent);
+  if (falls) {
+    const what = posts.size ? "posting" : "closed", counted = posts.size ? cur : hits;
+    const on = f => r => fallOf.get(r[1]) === f, has = FALL.map((_, f) => hits.some(on(f)));
+    open = FALL.indexOf(payFall);
+    if (open < 0 || !has[open]) open = FALL.findIndex((_, f) => counted.some(on(f)));
+    document.getElementById("pay-heading").textContent = selectedCompany ? t("payFallHeadingCo", { amt: amtText, company: selectedCompany.name }) : t("payFallHeading", { amt: amtText });
+    // Everything that narrows the counts is named, since the filters sit below them.
+    const title = payEls.q.value.trim(), fam = role === "" ? "" : PAY.families[+role];
+    document.getElementById("pay-fall-sub").textContent = t("payFallSub", { covers: PAY.covers[+cov], what: [title || fam || t("payFallAnyTitle"), title && fam,
+      ca ? (prov ? STR.provNames[prov] : t("payCaWhere")) : all ? t("payWhereAll").toLowerCase() : shownPlace.label,
+      level === "none" ? t("payNoLevel").toLowerCase() : level && (STR.levelNames[level] || level),
+      dist && t("payFallNearSub", { n: dist, place: origin.label }), work && STR.payWorkNames[work], since && t("payFallSince", { date: since })].filter(Boolean).join(", ") });
+    FALL.forEach((name, f) => {
+      const mine = counted.filter(on(f)), n = new Set(mine.map(r => r[1])).size, c = nOf("company", new Set(mine.map(r => r[0])).size);
+      const last = posts.size ? new Set(hits.filter(r => lastOf(r) && on(f)(r)).map(r => r[1])).size : 0;
+      const text = document.getElementById("pay-fall-" + name + "-text"), btn = document.getElementById("pay-fall-" + name);
+      text.replaceChildren(el("div", "n", STR.payFallLines[name][Math.min(n, 2)].replace("{p}", nOf(what, n))));
+      // With one company picked, its name is in the heading, so the count of companies goes.
+      const lastN = last.toLocaleString("en-US"), many = n && coIdx < 0;
+      const sub = many && last ? t("payFallCosLast", { c, n: lastN }) : many ? c : last ? t(n ? "payFallPlusLast" : "payFallLast", { n: lastN }) : "";
+      if (sub) text.append(el("div", "sub", sub));
+      btn.hidden = !has[f];
+      btn.textContent = t(f === open ? "payFallShowing" : "payFallShow");
+      if (f === open) btn.setAttribute("aria-current", "true"); else btn.removeAttribute("aria-current");
+      btn.parentNode.classList.toggle("on", f === open);
+    });
+    document.getElementById("pay-list").setAttribute("aria-label", [...document.getElementById("pay-fall-" + FALL[open] + "-text").children].map(x => x.textContent).join(", "));
+    sayFall(document.getElementById("pay-heading").textContent + ": " + FALL.map(n => document.getElementById("pay-fall-" + n + "-text").firstChild.textContent).join(", ") + ".");
+    // Only the ranges that put a posting on the line, so each row shown fits it.
+    // "Start above" opens with the ranges nearest the amount.
+    list = hits.filter(r => on(open)(r) && fallOfRow(r) === open);
+    // The others open with the highest. A posting's ranges stay together.
+    const edge = new Map(), up = open === 0;
+    for (const r of list) { const v = up ? r[3] : -r[4]; edge.set(r[1], Math.min(edge.has(r[1]) ? edge.get(r[1]) : Infinity, v)); }
+    list.sort((a, b) => lastOf(a) - lastOf(b) || edge.get(a[1]) - edge.get(b[1]) || a[1] - b[1] || (up ? a[3] - b[3] : b[4] - a[4]));
+    document.getElementById("pay-intro").textContent += " " + t("payFallNew");
   }
+  // One button to narrow to jobs near the place or remote, and back. It is the
+  // Distance filter, so More filters shows it too.
+  // Not for the opening example, whose place nobody picked.
+  const nearBtn = document.getElementById("pay-near"), nearN = falls && !shownExample && origin && !ca && !dist ? [...posts].filter(pi => within(PAY.postings[pi], NEAR_MILES)).length : 0;
+  nearBtn.hidden = !(falls && !ca && !shownExample && (dist || (nearN && nearN < posts.size)));
+  nearBtn.textContent = dist ? (selectedCompany ? t("payFallFarCo", { company: selectedCompany.name }) : t(all ? "payFallFarAll" : "payFallFar")) : origin ? t("payFallNear", { place: origin.label, n: nearN.toLocaleString("en-US") }) : "";
+  if (falls && posts.size && posts.size < FEW) countText = STR.payFallFew[posts.size === 1 ? 0 : 1].replace("{n}", posts.size);
+  const offs = [[offSilent, "payFallSilent"], [offCovers, "payFallOther"], [offUnit, hourly(amt) ? "payFallYearly" : "payFallHourly"]], told = new Set(posts);
+  if (!hits.length && !gone) {
+    if (amt !== null && hourly(amt) && offUnit.size) countText += " " + t("payFallRead", { amt: amtText });
+    else if (!offs.some(([s]) => s.size) && !role && !level && !since && !work && !dist && !prov && (!cov || payCoversAuto) && /\s/.test(payEls.q.value.trim())) countText += " " + t("payShorter");
+  }
+  if (falls && posts.size && role === "" && !q) {
+    const fam = new Map();
+    for (const pi of new Set(list.filter(r => !lastOf(r)).map(r => r[1]))) { const f = PAY.families[PAY.postings[pi][1]]; fam.set(f, (fam.get(f) || 0) + 1); }
+    if (fam.size) countText += " " + t("payByRole", { list: [...fam].sort((a, b) => b[1] - a[1]).map(([f, n]) => f + " " + n).join(", ") });
+  }
+  // Each posting is told once, and not at all if one of its ranges was compared.
+  for (const [set, key] of offs) {
+    const left = [...set].filter(pi => !told.has(pi));
+    for (const pi of left) told.add(pi);
+    if (left.length) countText += " " + STR[key][left.length === 1 ? 0 : 1].replace("{n}", left.length.toLocaleString("en-US"));
+  }
+  if (noLevel.size) countText += " " + t("payLevelNone", { n: nOf("posting", noLevel.size) });
   if (noDate.size) countText += " " + t("paySinceNoDate", { n: nOf("posting", noDate.size) });
   if (noWork.size) countText += " " + t("payWorkNone", { n: nOf("posting", noWork.size) });
   if (noPlace.size) countText += " " + t("payDistNone", { n: nOf("posting", noPlace.size) });
   if (noProv.size) countText += " " + t("payProvNone", { n: nOf("posting", noProv.size) });
   // An amount that can't be read says so in the count line, which had its own line before.
   if (amtRaw && amt === null) countText = t("payAmtBad");
-  document.getElementById("pay-count").textContent = countText;
+  document.getElementById("pay-count").textContent = countText.trim();
   // 15 Dec (UX review): no match and a filter set gets a way forward.
   // Only filters that apply in this view (a hidden box, like Distance in the Canada view,
   // narrows nothing), and not for a blocked company with nothing to show.
@@ -1132,7 +1277,7 @@ function renderPay() {
     || !PAY_CLEARABLE().some(e => e.value !== "" && !e.closest("[hidden]"));
   payPlace(!!(payEls.q.value.trim() || amtRaw));
   const tb = document.getElementById("pay-rows"); tb.replaceChildren();
-  for (const r of hits.slice(0, payShown)) {
+  for (const r of list.slice(0, payShown)) {
     const [ci, pi, zi, mn, mx, covers, lvlR, r8] = r, where = ca ? caWhere(r) : zi === -1 ? t("payAnyZone") : DATA.companies.list[ci].zones[zi];
     const co = DATA.companies.list[ci], post = PAY.postings[pi], tr = document.createElement("tr");
     // A posting whose link the build dropped (not a web link, 2 Dec) shows its title unlinked.
@@ -1182,9 +1327,13 @@ function renderPay() {
     }
   }
   const more = document.getElementById("pay-more");
-  more.hidden = hits.length <= payShown; more.textContent = t("payMore");
+  more.hidden = list.length <= payShown; more.textContent = t("payMore");
 }
 document.getElementById("pay-more").addEventListener("click", () => { payShown += 50; renderPay(); });
+document.getElementById("pay-near").addEventListener("click", () => {
+  payEls.dist.value = payEls.dist.value ? "" : String(NEAR_MILES); payShown = 50; renderPay();
+  if (document.getElementById("pay-near").hidden) document.getElementById("pay-heading").focus();
+});
 // Clear filters (15 Dec): everything that narrows the postings except Country and
 // "Show ranges for", which choose what to look at rather than filter it.
 // Province counts as a filter like Distance does (15 Dec review).

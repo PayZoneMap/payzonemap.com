@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="styles.css?v=03f6b841c7">
+<link rel="stylesheet" href="styles.css?v=68584c2dd7">
 
 </head>
 <body>
@@ -63,7 +63,8 @@
     </div>
     <div class="search">
       <label for="amt-input" id="amt-label"></label>
-      <input id="amt-input" type="text" inputmode="decimal" autocomplete="off">
+      <input id="amt-input" type="text" inputmode="decimal" autocomplete="off" aria-describedby="amt-stays">
+      <p class="hint" id="amt-stays" hidden></p>
     </div>
   </div>
 
@@ -128,6 +129,14 @@
 
   <section class="paysec" id="pay-section" aria-labelledby="pay-heading" hidden>
     <h2 id="pay-heading" tabindex="-1"></h2>
+    <!-- 17 Dec: where a pay amount falls. Three lines, each opening its postings in
+         the list below (docs/superpowers/specs/2026-12-17-where-your-pay-falls-design.md). -->
+    <p class="sr-only" id="pay-fall-say" role="status"></p>
+    <div class="payfall" id="pay-fall" hidden>
+      <p class="hint" id="pay-fall-sub"></p>
+      <ul id="pay-fall-lines"></ul>
+      <p class="actions"><button type="button" class="linkbtn" id="pay-near" hidden></button></p>
+    </div>
     <p class="hint" id="pay-intro"></p>
     <div class="payfilters">
       <!-- 3 Dec: Canada. Country shows once pay.json has Canadian rows; picking Canada
@@ -136,12 +145,14 @@
       <div id="pay-prov-box" hidden><label for="pay-prov" id="pay-prov-label"></label><select id="pay-prov"></select></div>
       <div id="pay-where-box"><label for="pay-where" id="pay-where-label"></label><select id="pay-where"></select></div>
       <div><label for="pay-role" id="pay-role-label"></label><select id="pay-role"></select></div>
-      <!-- 15 Dec (UX review): five filters behind one button; its text counts the
+      <!-- 17 Dec: Level came out of More filters; whether a range is for the same level
+           is the first thing to check when comparing pay. -->
+      <div><label for="pay-level" id="pay-level-label"></label><select id="pay-level"></select></div>
+      <!-- 15 Dec (UX review): four filters behind one button; its text counts the
            ones set, so a hidden filter never narrows the results unseen. -->
       <details class="morefilters" id="pay-more-filters">
         <summary id="pay-more-summary"></summary>
         <div class="payfilters">
-          <div><label for="pay-level" id="pay-level-label"></label><select id="pay-level"></select></div>
           <div><label for="pay-covers" id="pay-covers-label"></label><select id="pay-covers"></select></div>
           <div><label for="pay-since" id="pay-since-label"></label><select id="pay-since"></select></div>
           <div><label for="pay-work" id="pay-work-label"></label><select id="pay-work"></select></div>
@@ -156,7 +167,7 @@
     <p class="actions" id="pay-clear-box" hidden><button type="button" class="linkbtn" id="pay-clear"></button></p>
     <p class="hint" id="pay-coverage"></p>
     <details class="paycov" id="pay-coverage-all"><summary id="pay-coverage-summary"></summary><p class="hint" id="pay-coverage-note"></p><ul id="pay-coverage-list"></ul></details>
-    <div class="tablewrap">
+    <div class="tablewrap" id="pay-list" role="region" tabindex="-1">
       <table class="paytable">
         <thead><tr><th id="pth-job"></th><th id="pth-level"></th><th id="pth-range"></th><th id="pth-covers"></th></tr></thead>
         <tbody id="pay-rows"></tbody>
@@ -194,7 +205,7 @@
 <!-- 2 Dec: topojson-client 3.1.0 (ISC licence), served from this site as is,
      not from a CDN, so only files from this repo run on the page. -->
 <script src="topojson-client.min.js?v=25cd02ae48"></script>
-<script src="app.js?v=8fe03e390d"></script>
+<script src="app.js?v=f10b4d7248"></script>
 <!-- 24 Nov: visit counts, to see which LinkedIn posts send people here
      (utm_campaign, see MyMetrics README "Tagged links"). count.js is GoatCounter's
      own script, kept here so the page runs a pinned copy; it counts once on load,
