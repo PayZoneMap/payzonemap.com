@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="styles.css?v=68584c2dd7">
+<link rel="stylesheet" href="styles.css?v=ec93023930">
 
 </head>
 <body>
@@ -165,6 +165,8 @@
     <p class="mapcap" id="pay-count" aria-live="polite"></p>
     <!-- 15 Dec (UX review): a no-match result gets a way forward. -->
     <p class="actions" id="pay-clear-box" hidden><button type="button" class="linkbtn" id="pay-clear"></button></p>
+    <!-- 17 Dec: the postings found, as a page to print for a pay talk. -->
+    <p class="actions" id="pay-print-box" hidden><button type="button" class="linkbtn" id="pay-print"></button></p>
     <p class="hint" id="pay-coverage"></p>
     <details class="paycov" id="pay-coverage-all"><summary id="pay-coverage-summary"></summary><p class="hint" id="pay-coverage-note"></p><ul id="pay-coverage-list"></ul></details>
     <div class="tablewrap" id="pay-list" role="region" tabindex="-1">
@@ -200,12 +202,38 @@
     <p><a href="https://salesforcegirl.hashnode.dev/zone-a-tier-3-geo-zone-2-which-one-am-i" id="story-link" target="_blank" rel="noopener"></a></p>
     <p><a href="terms.html" id="terms-link"></a></p>
   </footer>
+
+  <!-- 17 Dec: a page to print for the pay talk (docs/superpowers/specs/2026-12-17-
+       pay-page-to-print-design.md). Shown in place of everything above; made in the
+       browser from the pay section's results. -->
+  <section class="sheet" id="sheet" aria-labelledby="sheet-heading" tabindex="-1" hidden>
+    <div class="sheet-bar">
+      <label id="sheet-amt-box"><input type="checkbox" id="sheet-amt" checked> <span id="sheet-amt-label"></span></label>
+      <p class="actions"><button type="button" class="linkbtn" id="sheet-back"></button><button type="button" class="linkbtn" id="sheet-print"></button></p>
+    </div>
+    <div class="sheet-page">
+      <div>
+        <h1 id="sheet-heading"></h1>
+        <p class="hint" id="sheet-sub"></p>
+      </div>
+      <ul class="sheet-lines" id="sheet-lines"></ul>
+      <p id="sheet-few"></p>
+      <div>
+        <h2 id="sheet-list-heading"></h2>
+        <p class="hint" id="sheet-shown"></p>
+      </div>
+      <ul class="sheet-list" id="sheet-list"></ul>
+      <p id="sheet-empty" hidden></p>
+      <p class="actions"><button type="button" class="linkbtn" id="sheet-more"></button></p>
+      <p class="hint" id="sheet-foot"></p>
+    </div>
+  </section>
 </main>
 
 <!-- 2 Dec: topojson-client 3.1.0 (ISC licence), served from this site as is,
      not from a CDN, so only files from this repo run on the page. -->
 <script src="topojson-client.min.js?v=25cd02ae48"></script>
-<script src="app.js?v=f10b4d7248"></script>
+<script src="app.js?v=46544871ae"></script>
 <!-- 24 Nov: visit counts, to see which LinkedIn posts send people here
      (utm_campaign, see MyMetrics README "Tagged links"). count.js is GoatCounter's
      own script, kept here so the page runs a pinned copy; it counts once on load,

@@ -181,6 +181,49 @@ tr.more .more-head { font-weight: 600; margin-bottom: 0.25rem; }
 .payfall .sub { font-size: 0.85rem; color: var(--muted); }
 .payfall .linkbtn { flex: none; padding: 0.3rem 0; }
 .payfall .linkbtn[aria-current] { color: var(--ink); text-decoration: none; }
+/* A page to print for the pay talk (17 Dec). It stands in for the rest of the site
+   while open, and prints black on white whatever the theme. */
+.sheet-open main > :not(#sheet) { display: none; }
+.sheet { display: grid; gap: 1rem; }
+.sheet-bar { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between; }
+.sheet-bar label { display: flex; gap: 0.5rem; align-items: center; }
+.sheet-bar .actions { margin: 0 0 0 auto; display: flex; gap: 1.5rem; }
+.sheet-page { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1.5rem; display: grid; gap: 1rem; }
+.sheet h1 { font-family: var(--display); font-size: 1.5rem; line-height: 1.25; margin: 0 0 0.2rem; }
+.sheet h2 { font-size: 1rem; margin: 0; }
+
+.sheet .hint, .sheet-page > p { max-width: none; }
+.sheet .linkbtn { padding: 0.3rem 0; }
+.sheet-lines, .sheet-list { list-style: none; margin: 0; padding: 0; }
+.sheet-lines li.on { font-weight: 600; }
+.sheet .date { white-space: nowrap; }
+.paysec .actions { max-width: none; } /* the right edge of the section, not of a 65-character line */
+.sheet-list li { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(20rem) auto; gap: 0.3rem 1.5rem; align-items: start; padding: 0.7rem 0; border-top: 1px solid var(--line); break-inside: avoid; }
+.sheet-list .co { font-weight: 600; }
+.sheet-list .sub, .sheet-list .link { font-size: 0.85rem; }
+.sheet-list .sub { color: var(--muted); }
+.sheet-list .link { overflow-wrap: anywhere; }
+.sheet-list .ranges { text-align: right; }
+.sheet-list .amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 40rem) {
+  .sheet-page { padding: 1rem; }
+  .sheet-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .sheet-list .ranges { grid-row: 2; grid-column: 1; text-align: left; }
+}
+@media print {
+  body.sheet-open { --bg: #fff; --surface: #fff; --ink: #000; --muted: #333; --line: #999; --accent: #000; background: #fff; color: #000; padding: 0; }
+  .sheet-open .sheet-bar, .sheet-open .sheet button, .sheet-open #sheet-more { display: none !important; }
+  .sheet-open .sheet-page { border: 0; border-radius: 0; padding: 0; }
+  .sheet-open .sheet a { color: #000; text-decoration: none; }
+  .sheet-open .sheet-list li { grid-template-columns: minmax(0, 1fr) fit-content(20rem); padding: 0.4rem 0; gap: 0.1rem 1.5rem; }
+  :root:has(body.sheet-open) { color-scheme: light; }
+  .sheet-open .sheet:focus, .sheet-open .sheet :focus { outline: none; } /* no focus ring on paper */
+  /* Ten postings to a page; a grid broken across pages overlapped its last rows. */
+  body.sheet-open { font-size: 10.5pt; line-height: 1.35; }
+  .sheet-open main, .sheet-open .sheet, .sheet-open .sheet-page { display: block; max-width: none; }
+  .sheet-open .sheet-page > * { margin: 0 0 0.7rem; }
+  .sheet-open .sheet h1 { font-size: 1.35rem; }
+}
 .payfilters { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; }
 .payfilters > div { display: grid; gap: 0.3rem; min-width: 0; }
 .payfilters label { font-weight: 600; font-size: 0.9rem; }

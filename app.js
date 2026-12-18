@@ -186,6 +186,40 @@ const STR = {
   payFallHourly: ["1 more lists an hourly rate, so it isn't compared.", "{n} more list an hourly rate, so they aren't compared."],
   payFallYearly: ["1 more lists a yearly salary, so it isn't compared.", "{n} more list a yearly salary, so they aren't compared."],
   payFallRead: "We read that as {amt}.",
+  // A page to print for the pay talk (17 Dec).
+  sheetOpen: "Make a page to print",
+  sheetBack: "Back",
+  sheetPrint: "Print or save as PDF",
+  sheetShowAmt: "Show my pay amount on the page",
+  sheetHeading: "Posted pay: {what}",
+  sheetHeadingCo: "Posted pay at {company}: {what}",
+  sheetAllUS: "All US locations",
+  sheetRead: "Postings read {date}.",
+  sheetReadSpan: "Postings read {from} to {to}.",
+  sheetReadLast: "No current postings match, so these are ranges last seen on the dates shown.",
+  sheetWho: "{p} at {c}",
+  // Each is [none, one, more].
+  sheetLines: {
+    above: ["No postings start above {amt}", "{who} starts above {amt}", "{who} start above {amt}"],
+    include: ["No postings include it", "{who} includes it", "{who} include it"],
+    below: ["No postings top out below it", "{who} tops out below it", "{who} top out below it"]
+  },
+  sheetList: { above: "Start above, closest first, one per company", include: "Include it, highest first, one per company", below: "Top out below it, highest first, one per company" },
+  sheetListCo: { above: "Start above, closest first", include: "Include it, highest first", below: "Top out below it, highest first" },
+  sheetListPlain: "Posted ranges, highest first, one per company",
+  sheetListPlainCo: "Posted ranges, highest first",
+  // Each is [one found, more found].
+  sheetShown: ["{n} of 1 company listed.", "{n} of {total} companies listed."],
+  sheetShownCo: ["{n} of 1 posting listed.", "{n} of {total} postings listed."],
+  sheetEmpty: "Nothing is left on the page. Back returns to your search.",
+  sheetPosted: "{title}, posted {date}",
+  sheetLast: "{title}, last seen {date}",
+  sheetPostedOn: "Posted {date}",
+  sheetLastOn: "Last seen {date}",
+  sheetRemove: "Remove",
+  sheetRemoveName: "Remove {name}",
+  sheetMore: "Show 10 more",
+  sheetFoot: "Ranges from each company's own job postings, for new hires. Not every company posts pay. From payzonemap.com.",
   payShorter: "A shorter job title may find more.",
   payLevelNone: "{n} with no level stated left out.",
   payN: { posting: ["{n} posting", "{n} postings"], closed: ["{n} closed posting", "{n} closed postings"], company: ["{n} company", "{n} companies"], range: ["{n} range", "{n} ranges"] },
@@ -938,6 +972,7 @@ let PAY = null, payShown = 50, payWhereTouched = false;
 // Role search (24 Nov, Randi): "Every zone" lets a role be looked up without
 // picking a place first. It starts on "Every zone" until a place is chosen.
 const FALL = ["above", "include", "below"], NEAR_MILES = 50, FEW = 10;
+let payTyping; // the short wait after a key press in the title or amount box
 let payFall = null, payFallFor = ""; // the line someone opened, for this question; null opens the first that has postings
 const payEls = { where: document.getElementById("pay-where"), role: document.getElementById("pay-role"), level: document.getElementById("pay-level"),
   covers: document.getElementById("pay-covers"), since: document.getElementById("pay-since"), work: document.getElementById("pay-work"),
@@ -1002,12 +1037,11 @@ fetch("pay.json?v=9ee1876ec4").then(r => r.ok ? r.json() : null).then(p => {
   }
   // Typing waits for a short pause (17 Dec): with no title, each redraw goes through
   // every posting and took up to a third of a second.
-  let typing;
   for (const e of Object.values(payEls)) e.addEventListener("input", () => {
     payShown = 50; payWhereTouched ||= e === payEls.where;
-    clearTimeout(typing);
+    clearTimeout(payTyping);
     const draw = () => { renderPay(); ring(document.getElementById("pay-section")); };
-    if (e === payEls.q || e === payEls.amt) typing = setTimeout(draw, 150); else draw();
+    if (e === payEls.q || e === payEls.amt) payTyping = setTimeout(draw, 150); else draw();
   });
   renderPay();
 }).catch(() => {});
@@ -1195,6 +1229,13 @@ function renderPay() {
   // lines count those and say closed.
   const fallBox = document.getElementById("pay-fall"), falls = amt !== null && hits.length > 0;
   let list = hits, open = -1;
+  // What narrows the results, in words: the line under the three counts and the
+  // page to print both say it.
+  const title = payEls.q.value.trim(), fam = role === "" ? "" : PAY.families[+role];
+  const narrowed = [ca ? (prov ? STR.provNames[prov] : t("payCaWhere")) : all ? t("payWhereAll").toLowerCase() : shownPlace.label,
+    level === "none" ? t("payNoLevel").toLowerCase() : level && (STR.levelNames[level] || level),
+    dist && t("payFallNearSub", { n: dist, place: origin.label }), work && STR.payWorkNames[work], since && t("payFallSince", { date: since })];
+  const fallN = [];
   // A new place, company, title or amount is a new question, so it opens on the first
   // line again; a filter keeps the line that's open.
   const asked = [pid, coIdx, q, amtRaw, ca, all].join("|");
@@ -1209,15 +1250,13 @@ function renderPay() {
     if (open < 0 || !has[open]) open = FALL.findIndex((_, f) => counted.some(on(f)));
     document.getElementById("pay-heading").textContent = selectedCompany ? t("payFallHeadingCo", { amt: amtText, company: selectedCompany.name }) : t("payFallHeading", { amt: amtText });
     // Everything that narrows the counts is named, since the filters sit below them.
-    const title = payEls.q.value.trim(), fam = role === "" ? "" : PAY.families[+role];
-    document.getElementById("pay-fall-sub").textContent = t("payFallSub", { covers: PAY.covers[+cov], what: [title || fam || t("payFallAnyTitle"), title && fam,
-      ca ? (prov ? STR.provNames[prov] : t("payCaWhere")) : all ? t("payWhereAll").toLowerCase() : shownPlace.label,
-      level === "none" ? t("payNoLevel").toLowerCase() : level && (STR.levelNames[level] || level),
-      dist && t("payFallNearSub", { n: dist, place: origin.label }), work && STR.payWorkNames[work], since && t("payFallSince", { date: since })].filter(Boolean).join(", ") });
+    document.getElementById("pay-fall-sub").textContent = t("payFallSub", { covers: PAY.covers[+cov],
+      what: [title || fam || t("payFallAnyTitle"), title && fam, ...narrowed].filter(Boolean).join(", ") });
     FALL.forEach((name, f) => {
       const mine = counted.filter(on(f)), n = new Set(mine.map(r => r[1])).size, c = nOf("company", new Set(mine.map(r => r[0])).size);
       const last = posts.size ? new Set(hits.filter(r => lastOf(r) && on(f)(r)).map(r => r[1])).size : 0;
       const text = document.getElementById("pay-fall-" + name + "-text"), btn = document.getElementById("pay-fall-" + name);
+      fallN.push([n, new Set(mine.map(r => r[0])).size]);
       text.replaceChildren(el("div", "n", STR.payFallLines[name][Math.min(n, 2)].replace("{p}", nOf(what, n))));
       // With one company picked, its name is in the heading, so the count of companies goes.
       const lastN = last.toLocaleString("en-US"), many = n && coIdx < 0;
@@ -1328,7 +1367,146 @@ function renderPay() {
   }
   const more = document.getElementById("pay-more");
   more.hidden = list.length <= payShown; more.textContent = t("payMore");
+  // 17 Dec: what the page to print is made from. Closed postings go on it only
+  // when there are no current ones (a company whose board blocks reads).
+  const bad = amtRaw && amt === null, onSheet = bad ? [] : posts.size ? list.filter(r => !lastOf(r)) : list;
+  document.getElementById("pay-print-box").hidden = !onSheet.length;
+  paySheet = { rows: onSheet, every: bad ? [] : posts.size ? cur : hits, ca, all, cov, co: selectedCompany, posts: posts.size,
+    // last: only postings missing from their company's newest read; blocked: because its board blocks reads.
+    last: !posts.size, blocked: !posts.size && gone ? gone : "",
+    amtText: falls ? amtText : "", lines: falls ? fallN : null, line: falls ? FALL[open] : "",
+    what: title || fam || t("payFallAnyTitle"),
+    where: [title && fam, all && !ca ? t("sheetAllUS") : narrowed[0], ...narrowed.slice(1)].filter(Boolean).join(", ") };
 }
+
+// ---- A page to print for the pay talk (17 Dec) ----
+// The pay section's results on one page: the three counts, then one posting per
+// company with its link written out. It is looked over before printing: a company
+// that isn't a fair comparison can be taken off, and the pay amount can be left
+// off a page that will be handed to someone. Made here in the browser; nothing is
+// sent or stored, and what was removed is forgotten when the page closes.
+const SHEET_STEP = 10;
+let paySheet = null;
+// data: the results as they were when the page opened, so nothing that redraws the
+// pay section underneath can change a page someone is trimming.
+const sheet = { open: false, data: null, gone: new Set(), shown: SHEET_STEP, top: 0, title: document.title, amtFor: "" };
+function renderSheet() {
+  const s = sheet.data, id = x => document.getElementById(x), withAmt = !!s.lines && id("sheet-amt").checked;
+  id("sheet-amt-box").hidden = !s.lines;
+  id("sheet-heading").textContent = s.co ? t("sheetHeadingCo", { company: s.co.name, what: s.what }) : t("sheetHeading", { what: s.what });
+  // Postings not in a company's newest read: the page says how it knows them. A board
+  // that blocks reads hasn't closed its postings, so they aren't called closed.
+  const read = s.blocked ? t("payBlockedLast", { company: s.co.name, date: s.blocked }) : s.last ? t("sheetReadLast")
+    : PAY.oldest && PAY.oldest !== PAY.snapshot ? t("sheetReadSpan", { from: PAY.oldest, to: PAY.snapshot }) : t("sheetRead", { date: PAY.snapshot });
+  // With "Any" for what the range covers, each range says its own kind below.
+  id("sheet-sub").textContent = [s.where[0].toUpperCase() + s.where.slice(1) + ".", s.cov !== "" && PAY.covers[+s.cov] + ".", read].filter(Boolean).join(" ");
+  const who = ([n, c]) => s.co ? nOf("posting", n) : t("sheetWho", { p: nOf("posting", n), c: nOf("company", c) });
+  id("sheet-lines").hidden = !withAmt;
+  id("sheet-lines").replaceChildren(...(withAmt ? FALL.map((name, f) =>
+    el("li", name === s.line ? "on" : "", STR.sheetLines[name][Math.min(s.lines[f][0], 2)].replace("{who}", who(s.lines[f])).replace("{amt}", s.amtText))) : []));
+  id("sheet-few").hidden = s.last || s.posts >= FEW;
+  id("sheet-few").textContent = STR.payFallFew[s.posts === 1 ? 0 : 1].replace("{n}", s.posts);
+  id("sheet-list-heading").textContent = withAmt ? STR[s.co ? "sheetListCo" : "sheetList"][s.line] : t(s.co ? "sheetListPlainCo" : "sheetListPlain");
+  // With the amount left off, the list is every match, highest first: the postings of
+  // one line would start just above the amount and give it away.
+  // One posting per company, the first in the list's order; with a company picked,
+  // each of its postings. Removing one lets the next in.
+  const entries = [], at = new Map();
+  let total = 0;
+  for (const r of withAmt ? s.rows : s.every) {
+    const key = s.co ? r[1] : r[0];
+    if (!at.has(key)) { at.set(key, { key, pi: r[1], ci: r[0], rows: [] }); total++; if (!sheet.gone.has(key)) entries.push(at.get(key)); }
+    if (at.get(key).pi === r[1]) at.get(key).rows.push(r);
+  }
+  const shown = entries.slice(0, sheet.shown);
+  // The date stays in one piece when a line wraps.
+  const dated = (key, title, date) => {
+    const [a, b] = t(key, { title, date: "\u0000" }).split("\u0000"), div = el("div", "sub");
+    div.append(a, el("span", "date", date), b);
+    return div;
+  };
+  id("sheet-list").replaceChildren(...shown.map(e => {
+    const post = PAY.postings[e.pi], name = DATA.companies.list[e.ci].name, li = el("li"), info = el("div", "info"), ranges = el("div", "ranges");
+    // With a company picked its name is in the heading, so the job title leads each row.
+    const when = post[9] ? ["sheetLast", "sheetLastOn"] : post[4] ? ["sheetPosted", "sheetPostedOn"] : null;
+    if (s.co) info.append(el("div", "co", post[0]), when ? dated(when[1], "", post[9] || post[4]) : "");
+    else info.append(el("div", "co", name), when ? dated(when[0], post[0], post[9] || post[4]) : el("div", "sub", post[0]));
+    if (post[3]) { const a = el("a", "link", post[3].replace(/^https:\/\//, "")); a.href = post[3]; a.target = "_blank"; a.rel = "noopener"; info.append(a); }
+    for (const r of e.rows) {
+      const where = s.ca ? caWhere(r) : r[2] === -1 ? t("payAnyZone") : DATA.companies.list[r[0]].zones[r[2]];
+      const note = [r[6] && (STR.levelNames[r[6]] || r[6]), (s.all || s.ca) && where, s.cov === "" && PAY.covers[r[5]]].filter(Boolean).join(" \u00b7 ");
+      ranges.append(el("div", "amt", payAmount(r[3], r[4], s.ca)));
+      if (note) ranges.append(el("div", "sub", note));
+    }
+    const btn = el("button", "linkbtn", t("sheetRemove")); btn.type = "button";
+    btn.setAttribute("aria-label", t("sheetRemoveName", { name: s.co ? post[0] : name }));
+    btn.addEventListener("click", () => {
+      const at = [...li.parentNode.children].indexOf(li);
+      sheet.gone.add(e.key); renderSheet();
+      // Focus stays where the person was: the row now in that place, or the one before.
+      const rows = id("sheet-list").children, next = rows[Math.min(at, rows.length - 1)];
+      (next ? next.querySelector("button") : id("sheet-back")).focus();
+    });
+    li.append(info, ranges, btn);
+    return li;
+  }));
+  // How much of what was found is on the page, counting what was taken off.
+  id("sheet-shown").textContent = STR[s.co ? "sheetShownCo" : "sheetShown"][total === 1 ? 0 : 1].replace("{n}", shown.length.toLocaleString("en-US")).replace("{total}", total.toLocaleString("en-US"));
+  id("sheet-empty").hidden = shown.length > 0;
+  id("sheet-print").hidden = !shown.length;
+  id("sheet-more").hidden = entries.length <= sheet.shown;
+}
+function openSheet() {
+  // What is on screen may be waiting on the typing delay; the page is made from
+  // what the boxes say now.
+  clearTimeout(payTyping);
+  renderPay();
+  if (!paySheet || !paySheet.rows.length) return;
+  Object.assign(sheet, { open: true, data: paySheet, shown: SHEET_STEP, top: scrollY });
+  sheet.gone.clear();
+  // Left off stays left off while the amount is the same.
+  if (sheet.amtFor !== paySheet.amtText) { sheet.amtFor = paySheet.amtText; document.getElementById("sheet-amt").checked = true; }
+  document.body.classList.add("sheet-open");
+  document.getElementById("sheet").hidden = false;
+  renderSheet();
+  // One step in the browser's history, same address, so its back button closes the page.
+  try { history.pushState({ sheet: true }, ""); } catch (e) {}
+  scrollTo(0, 0);
+  document.getElementById("sheet").focus({ preventScroll: true });
+}
+function closeSheet() {
+  if (!sheet.open) return;
+  sheet.open = false; sheet.data = null;
+  document.body.classList.remove("sheet-open");
+  document.getElementById("sheet").hidden = true;
+  for (const x of ["sheet-lines", "sheet-list"]) document.getElementById(x).replaceChildren();
+  scrollTo(0, sheet.top);
+  document.getElementById("pay-print").focus({ preventScroll: true });
+}
+for (const [id, key] of [["pay-print", "sheetOpen"], ["sheet-back", "sheetBack"], ["sheet-print", "sheetPrint"], ["sheet-amt-label", "sheetShowAmt"], ["sheet-more", "sheetMore"], ["sheet-foot", "sheetFoot"], ["sheet-empty", "sheetEmpty"]])
+  document.getElementById(id).textContent = t(key);
+document.getElementById("pay-print").addEventListener("click", openSheet);
+document.getElementById("sheet-print").addEventListener("click", () => window.print());
+// The saved PDF takes its name from the page title. Only while printing, so the
+// search never sits in a tab title or the browser's history.
+window.addEventListener("beforeprint", () => { if (sheet.open) document.title = document.getElementById("sheet-heading").textContent; });
+window.addEventListener("afterprint", () => { document.title = sheet.title; });
+document.getElementById("sheet-amt").addEventListener("change", () => { sheet.shown = SHEET_STEP; renderSheet(); });
+document.getElementById("sheet-more").addEventListener("click", () => {
+  const was = document.getElementById("sheet-list").children.length;
+  sheet.shown += SHEET_STEP; renderSheet();
+  // The button can hide itself, so focus goes to the first posting it added.
+  const first = document.getElementById("sheet-list").children[was];
+  if (first) first.querySelector("button").focus();
+});
+document.getElementById("sheet-back").addEventListener("click", () => {
+  if (history.state && history.state.sheet) history.back(); else closeSheet();
+});
+window.addEventListener("popstate", closeSheet);
+window.addEventListener("hashchange", closeSheet);
+// A reload while the page was open leaves its history step behind; clear it, so
+// the next press of the browser's back button does what it says.
+try { if (history.state && history.state.sheet) history.replaceState(null, ""); } catch (e) {}
 document.getElementById("pay-more").addEventListener("click", () => { payShown += 50; renderPay(); });
 document.getElementById("pay-near").addEventListener("click", () => {
   payEls.dist.value = payEls.dist.value ? "" : String(NEAR_MILES); payShown = 50; renderPay();
