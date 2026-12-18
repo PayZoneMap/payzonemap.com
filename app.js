@@ -222,7 +222,7 @@ const STR = {
   sheetFoot: "Ranges from each company's own job postings, for new hires. Not every company posts pay. From payzonemap.com.",
   payShorter: "A shorter job title may find more.",
   payLevelNone: "{n} with no level stated left out.",
-  payN: { posting: ["{n} posting", "{n} postings"], closed: ["{n} closed posting", "{n} closed postings"], company: ["{n} company", "{n} companies"], range: ["{n} range", "{n} ranges"] },
+  payN: { posting: ["{n} posting", "{n} postings"], last: ["{n} last-seen posting", "{n} last-seen postings"], company: ["{n} company", "{n} companies"], range: ["{n} range", "{n} ranges"] },
   payByRole: "The ones showing, by role type: {list}.",
   payWhere: "Show ranges for",
   payWhereHere: "{place}",
@@ -231,7 +231,9 @@ const STR = {
   // 3 Dec: each company's newest read is used (Workday is read on another day,
   // and a company that comes back empty keeps its last read for two weeks).
   payIntroSpan: "Ranges from each company's own postings, read between {from} and {to}.",
-  payIntroLast: "Postings marked Last seen have closed; each shows the day it was last read.",
+  // 17 Dec: not "have closed". Most last-seen postings are at companies whose job
+  // board blocks reads (28,905 of 30,908 on 15 Dec), and those may well be open.
+  payIntroLast: "Postings marked Last seen weren't in their company's newest read; each shows the day it was last read.",
   payRole: "Role type",
   payLevel: "Level",
   payCovers: "What the range covers",
@@ -1187,7 +1189,7 @@ function renderPay() {
     return true;
   });
   // Every zone: keep each posting's zones together, highest-paid posting first.
-  // 14 Dec: last-seen rows (closed postings, PAY.postings[pi][9] is the day) come
+  // 14 Dec: last-seen rows (postings not in the newest read, PAY.postings[pi][9] is the day) come
   // after the current ones, each group in the order it had before.
   const lastOf = r => PAY.postings[r[1]][9] ? 1 : 0;
   // 17 Dec: which line each posting is on. Any range that includes the amount wins,
@@ -1225,8 +1227,8 @@ function renderPay() {
   // and the coverage note, which now opens with the by-company list. The role-type
   // split only shows when no role type is chosen.
   // 17 Dec: three lines say where the amount falls; the list holds the open line's
-  // postings. With only closed postings (a company whose board blocks reads), the
-  // lines count those and say closed.
+  // postings. With only last-seen postings (a company whose board blocks reads), the
+  // lines count those and say last-seen.
   const fallBox = document.getElementById("pay-fall"), falls = amt !== null && hits.length > 0;
   let list = hits, open = -1;
   // What narrows the results, in words: the line under the three counts and the
@@ -1244,7 +1246,7 @@ function renderPay() {
   if (!falls) sayFall("");
   if (!falls) document.getElementById("pay-list").setAttribute("aria-label", document.getElementById("pay-heading").textContent);
   if (falls) {
-    const what = posts.size ? "posting" : "closed", counted = posts.size ? cur : hits;
+    const what = posts.size ? "posting" : "last", counted = posts.size ? cur : hits;
     const on = f => r => fallOf.get(r[1]) === f, has = FALL.map((_, f) => hits.some(on(f)));
     open = FALL.indexOf(payFall);
     if (open < 0 || !has[open]) open = FALL.findIndex((_, f) => counted.some(on(f)));
@@ -1367,7 +1369,7 @@ function renderPay() {
   }
   const more = document.getElementById("pay-more");
   more.hidden = list.length <= payShown; more.textContent = t("payMore");
-  // 17 Dec: what the page to print is made from. Closed postings go on it only
+  // 17 Dec: what the page to print is made from. Last-seen postings go on it only
   // when there are no current ones (a company whose board blocks reads).
   const bad = amtRaw && amt === null, onSheet = bad ? [] : posts.size ? list.filter(r => !lastOf(r)) : list;
   document.getElementById("pay-print-box").hidden = !onSheet.length;
