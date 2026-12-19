@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="styles.css?v=ec93023930">
+<link rel="stylesheet" href="styles.css?v=e518f01afd">
 
 </head>
 <body>
@@ -73,7 +73,8 @@
       <div class="where" id="company-kind"></div>
       <h2 id="company-name" tabindex="-1"></h2>
     </div>
-    <ul class="zonelist" id="company-zones"></ul>
+    <ul class="zonelist" id="company-zones" tabindex="-1"></ul>
+    <p class="actions" id="company-zones-box" hidden><button type="button" class="linkbtn" id="company-zones-show"></button></p>
     <p class="hint" id="company-meta"></p>
     <p class="actions"><button type="button" class="linkbtn" id="company-clear"></button></p>
   </section>
@@ -129,6 +130,18 @@
 
   <section class="paysec" id="pay-section" aria-labelledby="pay-heading" hidden>
     <h2 id="pay-heading" tabindex="-1"></h2>
+    <!-- 18 Dec: a company's published pay scale (the federal General Schedule), shown
+         in place of everything below it in this section. -->
+    <div class="payscale" id="pay-scale" hidden>
+      <p class="hint" id="pay-scale-intro"></p>
+      <div class="tablewrap" id="pay-scale-table">
+        <table class="paytable scaletable">
+          <thead><tr><th id="pth-grade" scope="col"></th><th id="pth-scale-range" scope="col"></th></tr></thead>
+          <tbody id="pay-scale-rows"></tbody>
+        </table>
+      </div>
+      <ul class="hint" id="pay-scale-notes"></ul>
+    </div>
     <!-- 17 Dec: where a pay amount falls. Three lines, each opening its postings in
          the list below (docs/superpowers/specs/2026-12-17-where-your-pay-falls-design.md). -->
     <p class="sr-only" id="pay-fall-say" role="status"></p>
@@ -233,7 +246,7 @@
 <!-- 2 Dec: topojson-client 3.1.0 (ISC licence), served from this site as is,
      not from a CDN, so only files from this repo run on the page. -->
 <script src="topojson-client.min.js?v=25cd02ae48"></script>
-<script src="app.js?v=56c099e578"></script>
+<script src="app.js?v=9eb562f4af"></script>
 <!-- 24 Nov: visit counts, to see which LinkedIn posts send people here
      (utm_campaign, see MyMetrics README "Tagged links"). count.js is GoatCounter's
      own script, kept here so the page runs a pinned copy; it counts once on load,

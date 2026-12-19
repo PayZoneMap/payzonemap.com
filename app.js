@@ -1,6 +1,6 @@
 // Loaded from data.json, built by the private App repo. Nothing here decides
 // a zone; see zoneFor below.
-fetch("data.json?v=f53c800c6f").then(r => r.json()).then(main).catch(() => {
+fetch("data.json?v=3f6b39b77c").then(r => r.json()).then(main).catch(() => {
   const lede = document.getElementById("lede");
   lede.textContent = "The zone data didn't load. Refresh the page to try again."; lede.hidden = false;
 });
@@ -96,6 +96,18 @@ const STR = {
   tableFoldOne: "{n} companies post one range for the whole US.",
   tableShowThem: "Show them",
   rank: "{band} of their scale: {pos} of {count} zones",
+  rankShort: "{pos} of {count} zones",
+  dependsCounty: "Depends on the county",
+  dependsCountyHow: "Pick a town or county to see yours.",
+  // A published pay scale (18 Dec, the federal General Schedule): shown in place of postings.
+  scaleHeading: "{scale} pay, {year}",
+  scaleIntro: "{zone}. Yearly pay with the locality payment included, from step 1 to step 10.",
+  scaleCapped: "Top steps held at the {cap} cap",
+  scaleNeedPlace: "Pick a place to see its pay table.",
+  scaleNeedCounty: "Pick a town or county to see its pay table.",
+  legendBand: "Zones {from} to {to} of {count}",
+  companyZonesShow: "Show all {n} zones",
+  pthGrade: "Grade",
   // 4 Dec: the details row's zone list and postings.
   moreZones: "Their zones",
   moreYours: "your zone",
@@ -129,6 +141,7 @@ const STR = {
   bandLower: { top: "top", middle: "middle", bottom: "bottom" },
   notListed: "Not listed",
   ordinal: ["Highest", "2nd", "3rd", "4th", "5th", "6th"],
+  ordinalEnd: ["th", "st", "nd", "rd"], // 7th, 21st, 22nd, 23rd
   checked: "Checked {date}",
   published: "Published: {when}",
   nextHeading: "Before you trust a zone",
@@ -343,10 +356,28 @@ function band(v) { return STR.bands[v < 97 ? 0 : v < 103 ? 1 : v < 110 ? 2 : 3];
 // The site ships answers, not rules: the private build works out each
 // place's zone at each company and the page only looks it up.
 // answers[placeId][companyIndex] = [zoneIndex or -1, whyText, labelText or -1]
-function zoneFor(co, place) {
-  const a = DATA.answers[place.answerId || place.id][DATA.companies.list.indexOf(co)];
-  return { zone: a[0] < 0 ? null : co.zones[a[0]], why: DATA.text[a[1]], label: a[2] < 0 ? undefined : DATA.text[a[2]] };
+// 18 Dec: a company whose zones are drawn by county (the federal General Schedule)
+// also ships each county's zone (DATA.countyAnswers). With a county known, from a
+// town or county pick or a county on the map, that is the answer. A metro or state
+// whose counties differ has no one answer: "depends" asks for a town or county.
+function zoneFor(co, place, county) {
+  const ci = DATA.companies.list.indexOf(co), by = (DATA.countyAnswers || {})[ci], c = county || (place && place.county);
+  if (by && c) {
+    const zi = c in by.counties ? by.counties[c] : c.slice(0, 2) in by.states ? by.states[c.slice(0, 2)] : by.rest;
+    const name = place && place.county === c ? place.countyName : "";
+    return { zone: co.zones[zi], why: name ? by.why[zi === by.rest ? 1 : 0].replace("{county}", name) : "", note: (by.notes || {})[c] };
+  }
+  const a = DATA.answers[place.answerId || place.id][ci];
+  return { zone: a[0] < 0 ? null : co.zones[a[0]], why: DATA.text[a[1]], label: a[2] < 0 ? undefined : DATA.text[a[2]], depends: !!by && a[0] < 0 };
 }
+// "Highest", "2nd" ... "6th" are in the catalogue; a scale of 58 needs the rest.
+function nth(pos) {
+  const n = pos + 1, tens = n % 100, ones = n % 10;
+  return STR.ordinal[pos] || n + STR.ordinalEnd[tens > 10 && tens < 14 || ones > 3 ? 0 : ones];
+}
+// A row of rungs reads up to about this many zones; past it the rank is in words only.
+const LADDER_MAX = 20;
+let zonesOpenFor = null; // the company whose long zone list someone opened
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
@@ -455,11 +486,16 @@ function render(place, isExample) {
     } else if (z.zone) {
       const pos = co.zones.indexOf(z.zone);
       tdZ.append(el("div", "zone", z.label || z.zone));
-      const lad = el("div", "ladder"); lad.setAttribute("aria-hidden", "true");
-      co.zones.forEach((_, i) => lad.append(el("span", i === pos ? "on" : "")));
-      tdZ.append(lad);
+      if (co.zones.length <= LADDER_MAX) {
+        const lad = el("div", "ladder"); lad.setAttribute("aria-hidden", "true");
+        co.zones.forEach((_, i) => lad.append(el("span", i === pos ? "on" : "")));
+        tdZ.append(lad);
+      } else tdZ.append(el("div", "sub", t("rankShort", { pos: nth(pos), count: co.zones.length })));
       const bw = STR.bandWord[bandOf(pos, co.zones.length)];
-      detail.push(el("p", "", t("rank", { band: bw, pos: STR.ordinal[pos], count: co.zones.length })));
+      detail.push(el("p", "", t("rank", { band: bw, pos: nth(pos), count: co.zones.length })));
+    } else if (z.depends) {
+      // 18 Dec: zones drawn by county, and this place's counties differ.
+      tdZ.append(el("div", "zone unknown", t("dependsCounty")), el("div", "sub", t("dependsCountyHow")));
     } else {
       tdZ.append(el("div", "zone unknown", t("notListed")));
       // Randi, 23 Nov: if 5 or more companies that list this place mostly
@@ -472,6 +508,7 @@ function render(place, isExample) {
 
     const tdW = el("td", "why");
     tdW.append(el("div", "", z.why));
+    if (z.note) tdW.append(el("div", "sub", z.note));
     // Randi, 23 Nov: it matters whether the zone follows where you live or
     // the office you'd commute to. Only the company's own wording is shown,
     // in the details row.
@@ -506,7 +543,7 @@ function render(place, isExample) {
     const wrong = el("a", "wrong", t("wrong"));
     wrong.href = "mailto:" + t("contactEmail") + "?subject=" + encodeURIComponent(t("wrongSubject", { company: co.name, place: place.label }))
       + "&body=" + encodeURIComponent(t("wrongBody", { company: co.name, place: place.label,
-        zone: z.zone ? (z.label || z.zone) : t("notListed"), url: location.origin + location.pathname + "#" + (place.hashId || place.id) }));
+        zone: z.zone ? (z.label || z.zone) : t(z.depends ? "dependsCounty" : "notListed"), url: location.origin + location.pathname + "#" + (place.hashId || place.id) }));
     detail.push(wrong);
     const tdM = el("td");
     tdM.colSpan = 4;
@@ -549,7 +586,8 @@ function fillMore(co, place, z, zBox, rBox) {
   const ci = DATA.companies.list.indexOf(co), zl = DATA.zoneLists[ci];
   zBox.replaceChildren(); rBox.replaceChildren();
   // 15 Dec: not when this company is the one picked; its panel above shows the same list.
-  if (!co.one_range && co.zones.length > 1 && co !== selectedCompany) {
+  // 18 Dec: nor a scale too long to scan (58 pay areas); the company's own view has it.
+  if (!co.one_range && co.zones.length > 1 && co.zones.length <= LADDER_MAX && co !== selectedCompany) {
     const ul = el("ul", "zonelist");
     co.zones.forEach((zn, i) => {
       const li = el("li"), parts = [...zl.zones[i].metros, ...zl.zones[i].states];
@@ -684,8 +722,8 @@ function tableItems(place) {
   const counted = rows => { document.getElementById("table-count").textContent = t("tableCount", { n: rows.length, total: all.length }); return rows; };
   if (selectedCompany) return { rows: counted(shown), more: 0, total: shown.length, answers: shown.length, notListed: 0, oneRange: 0, kind };
   const one = shown.filter(i => i.co.one_range);
-  const answers = kind === 3 ? one : shown.filter(i => !i.co.one_range && i.z.zone);
-  const notListed = kind === 3 ? [] : shown.filter(i => !i.co.one_range && !i.z.zone);
+  const answers = kind === 3 ? one : shown.filter(i => !i.co.one_range && (i.z.zone || i.z.depends));
+  const notListed = kind === 3 ? [] : shown.filter(i => !i.co.one_range && !i.z.zone && !i.z.depends);
   const lead = tableNotListed ? answers.concat(notListed) : answers;
   return {
     rows: counted(tableAll[kind] ? lead : lead.slice(0, TABLE_FIRST)), kind,
@@ -702,7 +740,7 @@ function tableItems(place) {
 // messages still say what to do when it matters.
 for (const [id, key] of [["place-input","placePh"],["company-input","companyPh"],["role-input","rolePh"],["amt-input","payAmtPh"]])
   document.getElementById(id).placeholder = t(key);
-for (const [id, key] of [["title","title"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["amt-stays","payStays"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-country-label","payCountry"],["pay-prov-label","payProv"],["pth-job","pthJob"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
+for (const [id, key] of [["title","title"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["amt-stays","payStays"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-country-label","payCountry"],["pay-prov-label","payProv"],["pth-job","pthJob"],["pth-grade","pthGrade"],["pth-scale-range","pthRange"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
   ["fact-all-what","allShort"],["fact-housing-what","housingShort"],["fact-band-what","bandShort"],
   ["th-co","thCo"],["th-zone","thZone"],["th-why","thWhy"],["th-src","thSrc"],["next-heading","nextHeading"],["terms-link","termsLink"],["story-link","storyLink"],["about-heading","aboutHeading"]]) {
   document.getElementById(id).textContent = t(key);
@@ -759,7 +797,7 @@ function countyPlace(fips, name, townName, at) {
            name: townName || name, label: (townName || name) + ", " + st, town: !!townName,
            at: at || countyAt[fips] || null };
 }
-fetch("towns.json?v=9929200f9b").then(r => r.json()).then(lines => {
+fetch("towns.json?v=cedb7cce58").then(r => r.json()).then(lines => {
   // "name|ST|countyFips|c|lat|lon"; c only on counties, lat and lon (since 1 Dec, for the
   // distance filter) blank when the Census has no center point.
   const atOf = (lat, lon) => lat ? [+lat, +lon] : null;
@@ -853,6 +891,9 @@ function zoneColor(co, zone) {
   if (!zone) return "var(--znone)";
   if (co.one_range || co.city_zones) return "var(--z2)";
   const n = co.zones.length, i = co.zones.indexOf(zone);
+  // 18 Dec: on a long scale the last zone is "everywhere else" and holds most of the
+  // map, so it has the lightest colour to itself and the named zones share the others.
+  if (n > LADDER_MAX) return `var(--z${i === n - 1 ? 3 : Math.round(i * 2 / (n - 2))})`;
   return `var(--z${n === 1 ? 0 : Math.round(i * 3 / (n - 1))})`;
 }
 function paintMap() {
@@ -868,9 +909,19 @@ function paintMap() {
     items = STR.typical.map((name, i) => [name, TYPICAL_COLORS[i]]);
   } else {
     const co = selectedCompany;
-    for (const c of counties) c.el.setAttribute("fill", c.place ? zoneColor(co, zoneFor(co, c.place).zone) : "var(--znone)");
+    const byCounty = (DATA.countyAnswers || {})[DATA.companies.list.indexOf(co)];
+    for (const c of counties) c.el.setAttribute("fill", byCounty ? zoneColor(co, zoneFor(co, c.place, c.id).zone)
+      : c.place ? zoneColor(co, zoneFor(co, c.place).zone) : "var(--znone)");
     items = co.zones.map(z => [z, zoneColor(co, z)]);
-    if (!co.default) items.push([t("notListed"), "var(--znone)"]);
+    // A long scale's legend names its colours, not all 58 zones: three bands and the last zone.
+    if (co.zones.length > LADDER_MAX) {
+      const n = co.zones.length, last = co.zones[n - 1];
+      items = [0, 1, 2].map(k => {
+        const mine = co.zones.map((z, i) => i).filter(i => i < n - 1 && zoneColor(co, co.zones[i]) === `var(--z${k})`);
+        return [t("legendBand", { from: mine[0] + 1, to: mine[mine.length - 1] + 1, count: n }), `var(--z${k})`];
+      }).concat([[last, zoneColor(co, last)]]);
+    }
+    if (!co.default && !byCounty) items.push([t("notListed"), "var(--znone)"]);
   }
   for (const [name, col] of items) {
     const li = el("li"); const sw = el("span", "swatch"); sw.style.background = col;
@@ -927,7 +978,7 @@ async function initMap() {
         return;
       }
       const co = selectedCompany;
-      const z = c.place ? zoneFor(co, c.place) : { zone: null };
+      const z = (DATA.countyAnswers || {})[DATA.companies.list.indexOf(co)] ? zoneFor(co, c.place, c.id) : c.place ? zoneFor(co, c.place) : { zone: null };
       mapCap.textContent = t("mapCounty", { county: c.name, st: c.st, place: c.place ? c.place.label : c.st,
         zone: z.zone ? (z.label || z.zone) : t("mapNotListed"), company: co.name });
     };
@@ -1002,7 +1053,7 @@ function payAmountOf(s) {
   const v = parseFloat(m[1]) * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1);
   return hr && v >= 1000 ? null : v;
 }
-fetch("pay.json?v=9ee1876ec4").then(r => r.ok ? r.json() : null).then(p => {
+fetch("pay.json?v=006187afd5").then(r => r.ok ? r.json() : null).then(p => {
   if (!p) return;
   PAY = p;
   payEls.role.append(new Option(t("payAny"), ""), ...p.families.map((f, i) => new Option(f, String(i))));
@@ -1105,10 +1156,41 @@ function sayFall(text) {
   clearTimeout(sayTimer);
   sayTimer = setTimeout(() => { if (box.textContent !== text) box.textContent = text; }, 700);
 }
+// 18 Dec: a company that publishes a pay scale (the federal General Schedule) shows
+// that scale for the place's zone where postings would be: each grade from its first
+// step to its last. A published scale, not postings, so nothing here is counted,
+// compared with a pay amount or put on the page to print.
+function renderScale(co, scale) {
+  const id = x => document.getElementById(x), z = shownExample ? { zone: null } : zoneFor(co, shownPlace);
+  // Straight after the zone table: the area, then what it pays.
+  const sec = id("pay-section"), table = document.querySelector(".table-section");
+  if (sec.previousElementSibling !== table) table.after(sec);
+  id("pay-heading").textContent = t("scaleHeading", { scale: scale.name, year: scale.year });
+  id("pay-scale-intro").textContent = z.zone ? t("scaleIntro", { zone: z.zone }) + (z.note ? " " + z.note : "") : t(z.depends ? "scaleNeedCounty" : "scaleNeedPlace");
+  id("pay-scale-table").hidden = !z.zone;
+  id("pay-scale-notes").hidden = !z.zone;
+  id("pay-scale-rows").replaceChildren(...(z.zone ? scale.zones[co.zones.indexOf(z.zone)].map(([lo, hi], i) => {
+    const tr = el("tr"), tdR = el("td");
+    tdR.append(el("div", "amt", payAmount(lo, hi, false)));
+    if (hi >= scale.cap) tdR.append(el("div", "sub", t("scaleCapped", { cap: money(scale.cap) })));
+    const th = el("th", "co", scale.grade.replace("{n}", scale.grades[i])); th.scope = "row";
+    tr.append(th, tdR);
+    return tr;
+  }) : []));
+  id("pay-scale-notes").replaceChildren(...scale.notes.map(n => el("li", "", n)));
+  id("pay-print-box").hidden = true;
+  paySheet = null;
+}
 function renderPay() {
   const sec = document.getElementById("pay-section");
   if (!PAY || !shownPlace) { sec.hidden = true; return; }
   sec.hidden = false;
+  const scale = selectedCompany && (DATA.payScales || {})[DATA.companies.list.indexOf(selectedCompany)];
+  sec.classList.toggle("scale-on", !!scale);
+  document.getElementById("pay-scale").hidden = !scale;
+  if (scale) return renderScale(selectedCompany, scale);
+  // Back where postings go, if a pay scale had moved the section up.
+  if (sec.previousElementSibling === document.querySelector(".table-section")) payHome.after(sec);
   const pid = shownPlace.answerId || shownPlace.id, ans = DATA.answers[pid];
   const coIdx = selectedCompany ? DATA.companies.list.indexOf(selectedCompany) : -1;
   // Until someone picks a Location themselves, it follows the place: every zone
@@ -1510,6 +1592,10 @@ window.addEventListener("hashchange", closeSheet);
 // the next press of the browser's back button does what it says.
 try { if (history.state && history.state.sheet) history.replaceState(null, ""); } catch (e) {}
 document.getElementById("pay-more").addEventListener("click", () => { payShown += 50; renderPay(); });
+document.getElementById("company-zones-show").addEventListener("click", () => {
+  zonesOpenFor = selectedCompany; renderCompanyPanel();
+  document.getElementById("company-zones").focus();
+});
 document.getElementById("pay-near").addEventListener("click", () => {
   payEls.dist.value = payEls.dist.value ? "" : String(NEAR_MILES); payShown = 50; renderPay();
   if (document.getElementById("pay-near").hidden) document.getElementById("pay-heading").focus();
@@ -1564,6 +1650,13 @@ function renderCompanyPanel() {
   panel.hidden = !selectedCompany;
   if (!selectedCompany) return;
   const co = selectedCompany, zl = DATA.zoneLists[DATA.companies.list.indexOf(co)];
+  const byCounty = (DATA.countyAnswers || {})[DATA.companies.list.indexOf(co)];
+  // 18 Dec: a long list (58 pay areas) folds behind one button, so the answer for the
+  // place isn't pushed far down the page.
+  const long = co.zones.length > LADDER_MAX, open = zonesOpenFor === co;
+  document.getElementById("company-zones").hidden = long && !open;
+  document.getElementById("company-zones-box").hidden = !long || open;
+  document.getElementById("company-zones-show").textContent = t("companyZonesShow", { n: co.zones.length });
   document.getElementById("company-kind").textContent = t(co.one_range || co.city_zones ? "oneRangeCompanyKind" : "companyKind");
   document.getElementById("company-name").textContent = co.name;
   const ul = document.getElementById("company-zones"); ul.replaceChildren();
@@ -1578,7 +1671,7 @@ function renderCompanyPanel() {
   if (zl.unlisted) { const li = el("li"); li.append(el("span", "zplaces", t("companyUnlisted", { text: zl.unlisted }))); ul.append(li); }
   const meta = document.getElementById("company-meta"); meta.replaceChildren();
   const a = el("a", "", new URL(co.source).hostname.replace(/^www\./, "")); a.href = co.source; a.target = "_blank"; a.rel = "noopener";
-  meta.append(co.one_range ? t("oneRangeMeta") + " " : co.city_zones ? t("cityMeta") + " " : t("companyOrder") + " " + t("basisLabel") + STR.basis[co.basis] + ". ", a, " \u00b7 " + t("checked", { date: co.checked }));
+  meta.append(co.one_range ? t("oneRangeMeta") + " " : co.city_zones ? t("cityMeta") + " " : (byCounty ? "" : t("companyOrder") + " ") + t("basisLabel") + STR.basis[co.basis] + ". ", a, " \u00b7 " + t("checked", { date: co.checked }));
 }
 function writeHash() {
   const parts = [];
@@ -1644,9 +1737,13 @@ function fromHash() {
   const coPart = parts.find(x => x.startsWith("co="));
   const co = coPart ? DATA.companies.list.find(c => slug(c.name) === coPart.slice(3)) : null;
   const h = parts.find(x => x && !x.startsWith("co=")) || "";
-  if (co !== selectedCompany) { selectedCompany = co || null; cInput.value = co ? co.name : ""; renderCompanyPanel(); if (counties.length) paintMap(); }
+  const changed = co !== selectedCompany;
+  if (changed) { selectedCompany = co || null; cInput.value = co ? co.name : ""; renderCompanyPanel(); if (counties.length) paintMap(); }
   const p = placeFromId(h);
   if (p) { input.value = p.label; render(p, false); return true; }
+  // 18 Dec: a link that changes only the company redraws the place too. It didn't, and a
+  // pay scale stayed on screen under the next company's name.
+  if (changed && shownPlace) render(shownPlace, shownKind);
   return !!co && !h;
 }
 window.addEventListener("hashchange", fromHash);
