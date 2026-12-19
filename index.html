@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="styles.css?v=e518f01afd">
+<link rel="stylesheet" href="styles.css?v=6189151a71">
 
 </head>
 <body>
@@ -91,9 +91,11 @@
       <span class="count" id="table-count" aria-live="polite"></span>
     </div>
     <div class="tablewrap">
-      <table>
-        <thead><tr><th id="th-co"></th><th id="th-zone"></th><th id="th-why"></th><th id="th-src"></th></tr></thead>
-        <tbody id="rows"></tbody>
+      <!-- 19 Dec: on a phone each row is stacked (styles.css). The roles keep it a table
+           for screen readers when it stops being laid out as one. -->
+      <table class="zonetable" role="table">
+        <thead role="rowgroup"><tr role="row"><th id="th-co" role="columnheader"></th><th id="th-zone" role="columnheader"></th><th id="th-why" role="columnheader"></th><th id="th-src" role="columnheader"></th></tr></thead>
+        <tbody id="rows" role="rowgroup"></tbody>
       </table>
     </div>
   </section>
@@ -246,7 +248,7 @@
 <!-- 2 Dec: topojson-client 3.1.0 (ISC licence), served from this site as is,
      not from a CDN, so only files from this repo run on the page. -->
 <script src="topojson-client.min.js?v=25cd02ae48"></script>
-<script src="app.js?v=9eb562f4af"></script>
+<script src="app.js?v=0a7125c97b"></script>
 <!-- 24 Nov: visit counts, to see which LinkedIn posts send people here
      (utm_campaign, see MyMetrics README "Tagged links"). count.js is GoatCounter's
      own script, kept here so the page runs a pinned copy; it counts once on load,

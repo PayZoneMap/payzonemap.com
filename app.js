@@ -570,6 +570,8 @@ function render(place, isExample) {
   // The not-listed rows join after every zone answer, so all of them show.
   if (T.notListed) line(t("tableFoldNot", { n: T.notListed, place: place.label }), t("tableShowThem"), () => { tableNotListed = true; tableAll[T.kind] = true; }, T.answers);
   if (T.oneRange) line(t("tableFoldOne", { n: T.oneRange }), t("tableShowThem"), () => { document.getElementById("table-kind").value = "3"; }, 0);
+  // 19 Dec: rows keep their table roles when a phone lays them out stacked.
+  for (const tr of rows.children) { tr.setAttribute("role", "row"); for (const td of tr.children) td.setAttribute("role", "cell"); }
 }
 
 // Details row, filled when it first opens (4 Dec, Randi: click the company

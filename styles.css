@@ -125,6 +125,21 @@ td.co { font-weight: 600; }
 /* The table scrolls sideways on phones (min-width 40rem), so a button at the far right of
    a full-width cell sat off screen (16 Dec review). These lines stay in the visible part. */
 #rows .actions, .fold td p { position: sticky; left: 0; max-width: calc(100vw - 4.5rem); } /* page margin, table padding and cell padding */
+/* 19 Dec: on a phone each company is stacked: name, zone, why, source. As a table it
+   scrolled sideways, and a long zone name ("Boston-Worcester-Providence, MA-RI-NH-CT-
+   ME-VT") was cut off until it was scrolled. The headings stay for screen readers. */
+@media (max-width: 40rem) {
+  .zonetable { min-width: 0; }
+  .zonetable, .zonetable tbody { display: block; }
+  .zonetable thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  .zonetable tr { display: grid; gap: 0.4rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--line); }
+  .zonetable tr:last-child { border-bottom: 0; }
+  .zonetable td, .zonetable tr.more > td { display: block; padding: 0; border: 0; }
+  .zonetable tr:has(+ tr.more:not([hidden])) { border-bottom: 0; padding-bottom: 0.2rem; }
+  .zonetable tr.more { padding-top: 0.2rem; }
+  .zonetable .zone { overflow-wrap: anywhere; }
+  #rows .actions, .fold td p { position: static; max-width: none; }
+}
 /* 3 Dec: the company name opens a details row under it. */
 .co-btn { font: inherit; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .co-btn[aria-expanded="true"] { color: var(--ink); }
