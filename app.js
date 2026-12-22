@@ -1,6 +1,6 @@
 // Loaded from data.json, built by the private App repo. Nothing here decides
 // a zone; see zoneFor below.
-fetch("data.json?v=8a78408c1f").then(r => r.json()).then(main).catch(() => {
+fetch("data.json?v=6b1e40805c").then(r => r.json()).then(main).catch(() => {
   const lede = document.getElementById("lede");
   lede.textContent = "The zone data didn't load. Refresh the page to try again."; lede.hidden = false;
 });
