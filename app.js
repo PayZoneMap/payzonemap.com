@@ -199,6 +199,12 @@ const STR = {
   payFallHourly: ["1 more lists an hourly rate, so it isn't compared.", "{n} more list an hourly rate, so they aren't compared."],
   payFallYearly: ["1 more lists a yearly salary, so it isn't compared.", "{n} more list a yearly salary, so they aren't compared."],
   payFallRead: "We read that as {amt}.",
+  // Ranges a company changed (17 Dec).
+  payWas: "Was {range}, last read {date}",
+  payWasCount: ["We saw this posting's range change since {date}", "We saw the range change on {n} of these {p} postings since {date}"],
+  payWasNote: "{kinds}. Changes we can't confirm aren't counted.",
+  payWasKinds: ["{n} raised", "{n} lowered", "{n} moved both ways"],
+  payWasAll: "Show all",
   // A page to print for the pay talk (17 Dec).
   sheetOpen: "Make a page to print",
   sheetBack: "Back",
@@ -1055,7 +1061,7 @@ function payAmountOf(s) {
   const v = parseFloat(m[1]) * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1);
   return hr && v >= 1000 ? null : v;
 }
-fetch("pay.json?v=55e844f3de").then(r => r.ok ? r.json() : null).then(p => {
+fetch("pay.json?v=20329175cd").then(r => r.ok ? r.json() : null).then(p => {
   if (!p) return;
   PAY = p;
   payEls.role.append(new Option(t("payAny"), ""), ...p.families.map((f, i) => new Option(f, String(i))));
@@ -1078,16 +1084,23 @@ fetch("pay.json?v=55e844f3de").then(r => r.ok ? r.json() : null).then(p => {
     for (const r of p.ca.rows) caPer.set(r[1], (caPer.get(r[1]) || 0) + 1);
   }
   payEls.where.value = shownExample ? "all" : "here";
+  for (const [i, w] of Object.entries(p.was || {})) wasOf.set(p.rows[i], w);
+  for (const [i, w] of Object.entries((p.ca || {}).was || {})) wasOf.set(p.ca.rows[i], w);
+  const showList = which => {
+    payFall = which; payShown = 50; renderPay();
+    // The list sits below the filters, out of sight on a phone, so go to it.
+    const box = document.getElementById("pay-list");
+    box.focus({ preventScroll: true }); box.scrollIntoView({ block: "start" });
+  };
+  document.getElementById("pay-was-show").addEventListener("click", () => {
+    if (!wasCloses) return showList("was");
+    payFall = null; payShown = 50; renderPay();
+  });
   for (const f of FALL) {
     const li = el("li"), text = el("div"), btn = el("button", "linkbtn");
     btn.type = "button"; btn.id = "pay-fall-" + f; text.id = btn.id + "-text";
     btn.setAttribute("aria-describedby", text.id);
-    btn.addEventListener("click", () => {
-      payFall = f; payShown = 50; renderPay();
-      // The list sits below the filters, out of sight on a phone, so go to it.
-      const box = document.getElementById("pay-list");
-      box.focus({ preventScroll: true }); box.scrollIntoView({ block: "start" });
-    });
+    btn.addEventListener("click", () => showList(f));
     li.append(text, btn); document.getElementById("pay-fall-lines").append(li);
   }
   // Typing waits for a short pause (17 Dec): with no title, each redraw goes through
@@ -1158,6 +1171,12 @@ function sayFall(text) {
   clearTimeout(sayTimer);
   sayTimer = setTimeout(() => { if (box.textContent !== text) box.textContent = text; }, 700);
 }
+// The range a row had at its oldest read, when the company has changed it since:
+// [bottom, top, the last day it was read]. Keyed by the row itself.
+const wasOf = new Map();
+let wasCloses = false; // the button reads "Show all": its list is open, with no pay lines to go back to
+// 0 raised (neither end went down), 1 lowered, 2 one end each way.
+const wasKind = (r, w) => r[3] >= w[0] && r[4] >= w[1] ? 0 : r[3] <= w[0] && r[4] <= w[1] ? 1 : 2;
 // 18 Dec: a company that publishes a pay scale (the federal General Schedule) shows
 // that scale for the place's zone where postings would be: each grade from its first
 // step to its last. A published scale, not postings, so nothing here is counted,
@@ -1326,6 +1345,14 @@ function renderPay() {
   // line again; a filter keeps the line that's open.
   const asked = [pid, coIdx, q, amtRaw, ca, all].join("|");
   if (asked !== payFallFor) { payFallFor = asked; payFall = null; }
+  // 17 Dec: which of the postings found have changed, and which way. A posting whose
+  // ranges moved in different directions moved both ways.
+  const moved = new Map();
+  for (const r of cur) {
+    const w = wasOf.get(r);
+    if (w) { const k = wasKind(r, w); moved.set(r[1], moved.has(r[1]) && moved.get(r[1]) !== k ? 2 : k); }
+  }
+  const wasOpen = payFall === "was" && moved.size > 0;
   fallBox.hidden = !falls;
   if (!falls) sayFall("");
   if (!falls) document.getElementById("pay-list").setAttribute("aria-label", document.getElementById("pay-heading").textContent);
@@ -1333,7 +1360,8 @@ function renderPay() {
     const what = posts.size ? "posting" : "last", counted = posts.size ? cur : hits;
     const on = f => r => fallOf.get(r[1]) === f, has = FALL.map((_, f) => hits.some(on(f)));
     open = FALL.indexOf(payFall);
-    if (open < 0 || !has[open]) open = FALL.findIndex((_, f) => counted.some(on(f)));
+    if (wasOpen) open = -1;
+    else if (open < 0 || !has[open]) open = FALL.findIndex((_, f) => counted.some(on(f)));
     document.getElementById("pay-heading").textContent = selectedCompany ? t("payFallHeadingCo", { amt: amtText, company: selectedCompany.name }) : t("payFallHeading", { amt: amtText });
     // Everything that narrows the counts is named, since the filters sit below them.
     document.getElementById("pay-fall-sub").textContent = t("payFallSub", { covers: PAY.covers[+cov],
@@ -1353,7 +1381,7 @@ function renderPay() {
       if (f === open) btn.setAttribute("aria-current", "true"); else btn.removeAttribute("aria-current");
       btn.parentNode.classList.toggle("on", f === open);
     });
-    document.getElementById("pay-list").setAttribute("aria-label", [...document.getElementById("pay-fall-" + FALL[open] + "-text").children].map(x => x.textContent).join(", "));
+    if (!wasOpen) document.getElementById("pay-list").setAttribute("aria-label", [...document.getElementById("pay-fall-" + FALL[open] + "-text").children].map(x => x.textContent).join(", "));
     sayFall(document.getElementById("pay-heading").textContent + ": " + FALL.map(n => document.getElementById("pay-fall-" + n + "-text").firstChild.textContent).join(", ") + ".");
     // Only the ranges that put a posting on the line, so each row shown fits it.
     // "Start above" opens with the ranges nearest the amount.
@@ -1363,6 +1391,24 @@ function renderPay() {
     for (const r of list) { const v = up ? r[3] : -r[4]; edge.set(r[1], Math.min(edge.has(r[1]) ? edge.get(r[1]) : Infinity, v)); }
     list.sort((a, b) => lastOf(a) - lastOf(b) || edge.get(a[1]) - edge.get(b[1]) || a[1] - b[1] || (up ? a[3] - b[3] : b[4] - a[4]));
     document.getElementById("pay-intro").textContent += " " + t("payFallNew");
+  }
+  document.getElementById("pay-was").hidden = !moved.size;
+  wasCloses = wasOpen && !falls;
+  if (moved.size) {
+    const kinds = [0, 0, 0], n = x => x.toLocaleString("en-US"), btn = document.getElementById("pay-was-show");
+    for (const k of moved.values()) kinds[k]++;
+    const text = STR.payWasCount[posts.size === 1 ? 0 : 1].replace("{n}", n(moved.size)).replace("{p}", n(posts.size)).replace("{date}", PAY.wasSince);
+    document.getElementById("pay-was-text").replaceChildren(el("div", "n", text),
+      el("div", "sub", t("payWasNote", { kinds: kinds.map((x, k) => x ? STR.payWasKinds[k].replace("{n}", n(x)) : "").filter(Boolean).join(", ") })));
+    if (!falls) sayFall(text + ".");
+    btn.textContent = t(!wasOpen ? "payFallShow" : falls ? "payFallShowing" : "payWasAll");
+    if (wasOpen && falls) btn.setAttribute("aria-current", "true"); else btn.removeAttribute("aria-current");
+    btn.parentNode.classList.toggle("on", wasOpen);
+    if (wasOpen) {
+      // Newest change first: the later the old range was still there, the newer the change.
+      list = cur.filter(r => wasOf.has(r)).sort((a, b) => wasOf.get(b)[2].localeCompare(wasOf.get(a)[2]) || a[0] - b[0] || a[1] - b[1] || b[4] - a[4]);
+      document.getElementById("pay-list").setAttribute("aria-label", text);
+    }
   }
   // One button to narrow to jobs near the place or remote, and back. It is the
   // Distance filter, so More filters shows it too.
@@ -1415,6 +1461,8 @@ function renderPay() {
     const word = lvlR ? r8 : post[6];
     if (lv) tdL.append(el("div", "sub", word ? (lvlR ? t("payFromRange", { word }) : t("payFromTitle", { word })) : ""));
     const tdR = el("td"); tdR.append(el("div", "amt", payAmount(mn, mx, ca)));
+    const w = wasOf.get(r);
+    if (w) tdR.append(el("div", "sub", t("payWas", { range: payAmount(w[0], w[1], ca), date: w[2] })));
     tdR.append(el("div", "sub", where));
     const tdC = el("td"); tdC.append(el("span", "tag", PAY.covers[covers]));
     if (post[5].length) tdC.append(el("div", "sub", t("payAlso", { what: post[5].map(w => STR.payAlsoWords[w]).join(", ") })));
@@ -1455,7 +1503,9 @@ function renderPay() {
   more.hidden = list.length <= payShown; more.textContent = t("payMore");
   // 17 Dec: what the page to print is made from. Last-seen postings go on it only
   // when there are no current ones (a company whose board blocks reads).
-  const bad = amtRaw && amt === null, onSheet = bad ? [] : posts.size ? list.filter(r => !lastOf(r)) : list;
+  // 23 Dec: not while the range-change list is open. The page is laid out by the
+  // open line, and with that list open no line is, so its headings came out blank.
+  const bad = amtRaw && amt === null, onSheet = bad || wasOpen ? [] : posts.size ? list.filter(r => !lastOf(r)) : list;
   document.getElementById("pay-print-box").hidden = !onSheet.length;
   paySheet = { rows: onSheet, every: bad ? [] : posts.size ? cur : hits, ca, all, cov, co: selectedCompany, posts: posts.size,
     // last: only postings missing from their company's newest read; blocked: because its board blocks reads.

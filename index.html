@@ -152,6 +152,11 @@
       <ul id="pay-fall-lines"></ul>
       <p class="actions"><button type="button" class="linkbtn" id="pay-near" hidden></button></p>
     </div>
+    <!-- 17 Dec: how many of the postings found have a range their company changed
+         (docs/superpowers/specs/2026-12-17-range-changes-design.md). -->
+    <div class="payfall" id="pay-was" hidden>
+      <ul><li><div id="pay-was-text"></div><button type="button" class="linkbtn" id="pay-was-show" aria-describedby="pay-was-text"></button></li></ul>
+    </div>
     <p class="hint" id="pay-intro"></p>
     <div class="payfilters">
       <!-- 3 Dec: Canada. Country shows once pay.json has Canadian rows; picking Canada
@@ -248,7 +253,7 @@
 <!-- 2 Dec: topojson-client 3.1.0 (ISC licence), served from this site as is,
      not from a CDN, so only files from this repo run on the page. -->
 <script src="topojson-client.min.js?v=25cd02ae48"></script>
-<script src="app.js?v=6bf7989acc"></script>
+<script src="app.js?v=0981f8dd8d"></script>
 <!-- 24 Nov: visit counts, to see which LinkedIn posts send people here
      (utm_campaign, see MyMetrics README "Tagged links"). count.js is GoatCounter's
      own script, kept here so the page runs a pinned copy; it counts once on load,
