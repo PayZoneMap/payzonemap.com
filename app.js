@@ -940,7 +940,11 @@ function paintMap() {
     }
     items = co.zones.map(z => [z, zoneColor(co, z)]);
     // A long scale's legend names its colours, not all 58 zones: three bands and the last zone.
-    if (co.zones.length > LADDER_MAX) {
+    // 23 Dec: a company with a range per city has one colour for every city, so the bands
+    // came out empty and read "Zones NaN to NaN of 59" (Amazon, U.S. Bank). Its legend says
+    // what that colour means instead.
+    if (co.zones.length > LADDER_MAX && co.city_zones) items = [[t("cityRank"), zoneColor(co, co.zones[0])]];
+    else if (co.zones.length > LADDER_MAX) {
       const n = co.zones.length, last = co.zones[n - 1];
       items = [0, 1, 2].map(k => {
         const mine = co.zones.map((z, i) => i).filter(i => i < n - 1 && zoneColor(co, co.zones[i]) === `var(--z${k})`);
