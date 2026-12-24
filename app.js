@@ -76,6 +76,19 @@ const STR = {
   mapCompany: "Company",
   mapLoading: "Loading the map\u2026",
   mapFailed: "The map didn't load. The table below has every zone.",
+  // The map in 3D (23 Dec).
+  mapView: "Map view",
+  mapFlat: "Flat",
+  map3d: "3D",
+  map3dBuilding: "Building the 3D map\u2026",
+  map3dFailed: "The 3D map didn't load. Flat still works.",
+  map3dLabel: "3D map: zones at {company}",
+  map3dLabelAll: "3D map: the typical zone at each place",
+  map3dTurnLeft: "Turn left",
+  map3dTurnRight: "Turn right",
+  map3dZoomIn: "Zoom in",
+  map3dZoomOut: "Zoom out",
+  map3dReset: "Reset view",
   mapCounty: "{county}, {st}: {place}. {zone} at {company}.",
   mapNotListed: "not listed",
   youAreHere: "Outlined: {place}",
@@ -750,7 +763,8 @@ for (const [id, key] of [["place-input","placePh"],["company-input","companyPh"]
   document.getElementById(id).placeholder = t(key);
 for (const [id, key] of [["title","title"],["place-label","placeLabel"],["company-label","companyLabel"],["company-clear","companyClear"],["role-label","roleLabel"],["amt-label","payAmt"],["amt-stays","payStays"],["pay-where-label","payWhere"],["pay-role-label","payRole"],["pay-level-label","payLevel"],["pay-covers-label","payCovers"],["pay-since-label","paySince"],["pay-work-label","payWork"],["pay-dist-label","payDist"],["pay-country-label","payCountry"],["pay-prov-label","payProv"],["pth-job","pthJob"],["pth-grade","pthGrade"],["pth-scale-range","pthRange"],["pth-level","pthLevel"],["pth-range","pthRange"],["pth-covers","pthCovers"],
   ["fact-all-what","allShort"],["fact-housing-what","housingShort"],["fact-band-what","bandShort"],
-  ["th-co","thCo"],["th-zone","thZone"],["th-why","thWhy"],["th-src","thSrc"],["next-heading","nextHeading"],["terms-link","termsLink"],["story-link","storyLink"],["about-heading","aboutHeading"]]) {
+  ["th-co","thCo"],["th-zone","thZone"],["th-why","thWhy"],["th-src","thSrc"],["next-heading","nextHeading"],["terms-link","termsLink"],["story-link","storyLink"],["about-heading","aboutHeading"],
+  ["map-flat","mapFlat"],["map-3d","map3d"],["map3d-left","map3dTurnLeft"],["map3d-right","map3dTurnRight"],["map3d-in","map3dZoomIn"],["map3d-out","map3dZoomOut"],["map3d-reset","map3dReset"]]) {
   document.getElementById(id).textContent = t(key);
 }
 setTip("intro-tip", t("lede"));
@@ -912,14 +926,18 @@ function paintMap() {
   if (isAll()) {
     for (const c of counties) {
       const cs = c.place && DATA.consensus[c.place.id];
+      c.zone = null;
       c.el.setAttribute("fill", cs && cs[3] ? TYPICAL_COLORS[typicalIdx(cs)] : "var(--znone)");
     }
     items = STR.typical.map((name, i) => [name, TYPICAL_COLORS[i]]);
   } else {
     const co = selectedCompany;
     const byCounty = (DATA.countyAnswers || {})[DATA.companies.list.indexOf(co)];
-    for (const c of counties) c.el.setAttribute("fill", byCounty ? zoneColor(co, zoneFor(co, c.place, c.id).zone)
-      : c.place ? zoneColor(co, zoneFor(co, c.place).zone) : "var(--znone)");
+    for (const c of counties) {
+      // Kept on the county for the 3D heights (23 Dec).
+      c.zone = byCounty ? zoneFor(co, c.place, c.id).zone : c.place ? zoneFor(co, c.place).zone : null;
+      c.el.setAttribute("fill", zoneColor(co, c.zone));
+    }
     items = co.zones.map(z => [z, zoneColor(co, z)]);
     // A long scale's legend names its colours, not all 58 zones: three bands and the last zone.
     if (co.zones.length > LADDER_MAX) {
@@ -937,16 +955,19 @@ function paintMap() {
   }
   // No standing "tap or hover" line (cut 2 Dec); the caption fills when a county is picked.
   mapCap.textContent = "";
+  if (map3dOn && map3d) paint3d();
 }
 function outlinePlace(place) {
   currentPlace = place;
   if (!youPath || !window.topojson || !MAPTOPO) return;
   // 15 Dec: no outline while the opening example shows (place is null then); on a
   // first visit the outlined Denver read as "this is you" before anything was typed.
-  if (!place) { youPath.setAttribute("d", ""); return; }
+  if (!place) { youPath.setAttribute("d", ""); youGeoms = []; outline3d(); return; }
   const geoms = MAPTOPO.objects.counties.geometries.filter(g =>
     place.county ? g.id === place.county : placeForCounty(g.id) === place);
   youPath.setAttribute("d", geoms.length ? pathOf(topojson.merge(MAPTOPO, geoms)) : "");
+  youGeoms = geoms;
+  outline3d();
 }
 function pathOf(geom) {
   const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.type === "MultiPolygon" ? geom.coordinates : [];
@@ -990,8 +1011,9 @@ async function initMap() {
       mapCap.textContent = t("mapCounty", { county: c.name, st: c.st, place: c.place ? c.place.label : c.st,
         zone: z.zone ? (z.label || z.zone) : t("mapNotListed"), company: co.name });
     };
-    p.addEventListener("mouseenter", show);
-    p.addEventListener("click", () => {
+    // Kept on the county so the 3D map's hover and click are these same two (23 Dec).
+    c.show = show;
+    c.pick = () => {
       show();
       const cp = countyPlace(c.id, countyById[c.id] || c.name);
       if (cp) {
@@ -1000,7 +1022,9 @@ async function initMap() {
         const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
         document.querySelector(".table-section").scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
       }
-    });
+    };
+    p.addEventListener("mouseenter", c.show);
+    p.addEventListener("click", c.pick);
     counties.push(c); svg.append(p);
   }
   const states = document.createElementNS(SVGNS, "path");
@@ -1011,7 +1035,93 @@ async function initMap() {
   box.replaceChildren(svg);
   paintMap();
   if (currentPlace) outlinePlace(currentPlace);
+  mapSwitch.hidden = !WEBGL2;
 }
+
+// ---- The map in 3D (23 Dec; docs/superpowers/specs/2026-12-23-map-3d-design.md) ----
+// Counties raised by zone, drawn by map3d.js with three.js, loaded the first time 3D
+// is pressed. Every colour and height is decided here, from the same zones and typical
+// positions the flat map is coloured by; map3d.js only draws them.
+const WEBGL2 = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch (e) { return false; } })();
+const mapSwitch = document.getElementById("map-switch"), flatBtn = document.getElementById("map-flat"), btn3d = document.getElementById("map-3d");
+const box3d = document.getElementById("mapbox3d"), tools3d = document.getElementById("map3d-tools");
+mapSwitch.setAttribute("aria-label", t("mapView"));
+let map3d = null, map3dOn = false, map3dLoad = null, youGeoms = [];
+const countyIndex = new Map();
+// Top zone 1, each zone below one step lower, by its place in the company's list. One
+// range, a range per city or a single zone is one even height. No company: the typical
+// position (0 top, 100 bottom). null is a thin flat slab: not listed, or no answer.
+// The lowest zone stands at LOWEST, above the slab, so it isn't taken for "Not
+// listed" (branch review, 23 Dec: at 0 the two differed by colour only).
+const LOWEST = 0.1;
+function blockHeight(co, zone, cs) {
+  if (!co) return cs && cs[3] ? LOWEST + (1 - LOWEST) * (1 - cs[4] / 100) : null;
+  if (!zone) return null;
+  if (co.one_range || co.city_zones || co.zones.length === 1) return 0.5;
+  return LOWEST + (1 - LOWEST) * (1 - co.zones.indexOf(zone) / (co.zones.length - 1));
+}
+function paint3d() {
+  const root = getComputedStyle(document.documentElement), co = selectedCompany;
+  const colour = f => f.startsWith("var(") ? root.getPropertyValue(f.slice(4, -1)).trim() : f;
+  map3d.restyle(counties.map(c => ({ color: colour(c.el.getAttribute("fill")),
+    height: blockHeight(co, c.zone, !co && c.place && DATA.consensus[c.place.id]) })));
+  map3d.label(co ? t("map3dLabel", { company: co.name }) : t("map3dLabelAll"));
+}
+function outline3d() {
+  if (!map3dOn || !map3d) return;
+  if (!countyIndex.size) counties.forEach((c, i) => countyIndex.set(c.id, i));
+  const merged = youGeoms.length ? topojson.merge(MAPTOPO, youGeoms) : null;
+  const rings = !merged ? [] : merged.type === "Polygon" ? merged.coordinates : merged.coordinates.flat(1);
+  map3d.outline(rings, youGeoms.map(g => countyIndex.get(g.id)), getComputedStyle(youPath).stroke);
+}
+function setView(on) {
+  map3dOn = on;
+  flatBtn.setAttribute("aria-pressed", String(!on));
+  btn3d.setAttribute("aria-pressed", String(on));
+  document.getElementById("mapbox").hidden = on;
+  box3d.hidden = !on;
+  tools3d.hidden = !(on && map3d);
+  mapCap.textContent = "";
+  if (map3d) { if (on) map3d.resume(); else map3d.pause(); }
+}
+// One load and one build however often 3D is pressed while it builds (branch review,
+// 23 Dec: 3D, Flat, 3D in that time built it twice and never let the first go).
+function load3d() {
+  if (!map3dLoad) {
+    map3dLoad = import("./map3d.js?v=3d2954ffea").then(async mod => {
+      // Let "Building the 3D map" show before the build holds the page for a moment.
+      await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+      const feats = topojson.feature(MAPTOPO, MAPTOPO.objects.counties).features.map(f => ({
+        polys: !f.geometry ? [] : f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates }));
+      map3d = mod.mount(box3d, feats, { hover: i => counties[i].show(), pick: i => counties[i].pick() });
+      if (!map3dOn) map3d.pause();
+    }).catch(e => { map3dLoad = null; throw e; });
+  }
+  return map3dLoad;
+}
+flatBtn.addEventListener("click", () => setView(false));
+btn3d.addEventListener("click", async () => {
+  if (map3dOn) return;
+  setView(true);
+  if (!map3d) {
+    if (!map3dLoad) box3d.replaceChildren(el("p", "maploading", t("map3dBuilding")));
+    try {
+      await load3d();
+    } catch (e) {
+      if (map3dOn) { setView(false); mapCap.textContent = t("map3dFailed"); }
+      return;
+    }
+  }
+  // From the company and place as they are now, which may have changed while it built.
+  if (map3dOn) { tools3d.hidden = false; paint3d(); outline3d(); }
+});
+document.getElementById("map3d-left").addEventListener("click", () => map3d.turn(-30));
+document.getElementById("map3d-right").addEventListener("click", () => map3d.turn(30));
+document.getElementById("map3d-in").addEventListener("click", () => map3d.zoom(0.8));
+document.getElementById("map3d-out").addEventListener("click", () => map3d.zoom(1.25));
+document.getElementById("map3d-reset").addEventListener("click", () => map3d.reset());
+// The colours are CSS ones, which change with light and dark.
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (map3dOn && map3d) { paint3d(); outline3d(); } });
 
 const renderTable = render;
 // shownKind keeps render()'s second argument as given (true, "last" or false), so a

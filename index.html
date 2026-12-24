@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="styles.css?v=6189151a71">
+<link rel="stylesheet" href="styles.css?v=582a835ac6">
 
 </head>
 <body>
@@ -125,8 +125,13 @@
     <div class="mapbar">
       <p class="mapshowing" id="map-showing"></p>
       <ul class="legend" id="legend"></ul>
+      <!-- 23 Dec: Flat or 3D. Shown once the flat map has loaded, and only where
+           the browser has WebGL 2. Flat is where the page opens. -->
+      <div class="mapswitch" id="map-switch" role="group" hidden><button type="button" id="map-flat" aria-pressed="true"></button><button type="button" id="map-3d" aria-pressed="false"></button></div>
     </div>
     <div class="mapbox" id="mapbox"><p class="maploading" id="map-loading"></p></div>
+    <div class="mapbox map3d" id="mapbox3d" hidden></div>
+    <p class="actions map3dtools" id="map3d-tools" hidden><button type="button" class="linkbtn" id="map3d-left"></button><button type="button" class="linkbtn" id="map3d-right"></button><button type="button" class="linkbtn" id="map3d-in"></button><button type="button" class="linkbtn" id="map3d-out"></button><button type="button" class="linkbtn" id="map3d-reset"></button></p>
     <p class="mapcap" id="map-caption" aria-live="polite"></p>
   </section>
 
@@ -253,7 +258,7 @@
 <!-- 2 Dec: topojson-client 3.1.0 (ISC licence), served from this site as is,
      not from a CDN, so only files from this repo run on the page. -->
 <script src="topojson-client.min.js?v=25cd02ae48"></script>
-<script src="app.js?v=0981f8dd8d"></script>
+<script src="app.js?v=5c432a4b4e"></script>
 <!-- 24 Nov: visit counts, to see which LinkedIn posts send people here
      (utm_campaign, see MyMetrics README "Tagged links"). count.js is GoatCounter's
      own script, kept here so the page runs a pinned copy; it counts once on load,
